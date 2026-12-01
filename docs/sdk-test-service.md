@@ -37,7 +37,7 @@ the harness read, all with their times on the server's clock, so a failure on a 
 then a summary:
 
 ```
-scenarios: 87 passed, 0 failed, 2 skipped; vectors: 1311 passed, 0 failed, 2 skipped; signing: 8 passed, 0 failed, 0 skipped
+scenarios: 87 passed, 0 failed, 2 skipped; vectors: 1312 passed, 0 failed, 2 skipped; signing: 8 passed, 0 failed, 0 skipped
 ```
 
 It exits 0 when nothing failed, 1 when something did, and 2 on a usage error. `bunx moon run
