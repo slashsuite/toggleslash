@@ -167,6 +167,7 @@ describe("mapping", () => {
     [{ kind: "RULE_MATCH", ruleIndex: 2 }, StandardResolutionReasons.TARGETING_MATCH],
     [{ kind: "FALLTHROUGH" }, StandardResolutionReasons.DEFAULT],
     [{ kind: "PREREQUISITE_FAILED", flagKey: "other" }, "PREREQUISITE_FAILED"],
+    [{ kind: "OVERRIDE" }, "OVERRIDE"],
     [{ kind: "ERROR", code: "FLAG_NOT_FOUND" }, StandardResolutionReasons.ERROR],
   ];
 

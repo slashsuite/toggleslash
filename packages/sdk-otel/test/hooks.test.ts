@@ -215,6 +215,29 @@ describe("the feature_flag.evaluation event", () => {
     expect(span.events[4]?.attributes).not.toHaveProperty("feature_flag.version");
   });
 
+  it("maps an environment override to override, with the variant it matched", async () => {
+    const client = createClient({
+      url: "https://flags.example.test",
+      sdkKey: "tgl_server_test",
+      fetch: fakeFetch([flag("checkout")]),
+      stream: false,
+      pollIntervalMs: 600_000,
+      flushIntervalMs: 600_000,
+      env: { TGL_FLAG_CHECKOUT: "false" },
+      onWarning: () => {},
+      hooks: createTracingHooks(BASE),
+    });
+    clients.push(client);
+    await client.ready();
+    const span = inSpan(() => client.variation("checkout", { key: "user-1" }, true));
+
+    expect(span.events[0]?.attributes).toMatchObject({
+      "feature_flag.result.reason": "override",
+      "feature_flag.result.variant": "0",
+    });
+    expect(span.events[0]?.attributes).not.toHaveProperty("error.type");
+  });
+
   it("is not an error with no active span, and records nothing", async () => {
     const { client, errors } = await start({});
 

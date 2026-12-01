@@ -16,6 +16,7 @@ const REASONS: Record<SdkReasonKind, string> = {
   RULE_MATCH: StandardResolutionReasons.TARGETING_MATCH,
   FALLTHROUGH: StandardResolutionReasons.DEFAULT,
   PREREQUISITE_FAILED: "PREREQUISITE_FAILED",
+  OVERRIDE: "OVERRIDE",
   ERROR: StandardResolutionReasons.ERROR,
 };
 

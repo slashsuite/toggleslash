@@ -1215,6 +1215,33 @@
       }
     },
     {
+      "id": "local-overrides",
+      "category": "SDKs and delivery",
+      "name": "Local overrides",
+      "description": "Pin a flag to a value in one process, for a developer's machine or a test, without changing it on the server.",
+      "toggleslash": {
+        "status": "yes",
+        "evidence": [
+          "path:packages/sdk/src/overrides.ts",
+          "test:packages/sdk/test/overrides.test.ts",
+          "path:fixtures/sdk/env-override.json",
+          "doc:docs/sdk-contract.md",
+          "cli:flags variations"
+        ],
+        "note": "The TypeScript server SDK reads TGL_FLAG_<KEY> variables at construction; the other server SDKs do not yet."
+      },
+      "competitors": {
+        "launchdarkly": "yes",
+        "unleash": "partial",
+        "flagsmith": "partial",
+        "growthbook": "yes",
+        "split": "yes",
+        "optimizely": "yes",
+        "posthog": "yes",
+        "configcat": "yes"
+      }
+    },
+    {
       "id": "relay-persistent-store",
       "category": "SDKs and delivery",
       "name": "Relay or persistent store",
@@ -1438,7 +1465,7 @@
       "toggleslash": {
         "status": "partial",
         "evidence": ["path:packages/cli", "cli:config set-url", "cli:config set-token"],
-        "note": "Projects, environments, flags with their targeting, segments, keys, tokens, diagnose and runtime; no audit trail or usage commands."
+        "note": "Projects, environments, flags with their targeting and variations, segments, keys, tokens, diagnose and runtime; no audit trail or usage commands."
       },
       "competitors": {
         "launchdarkly": "yes",

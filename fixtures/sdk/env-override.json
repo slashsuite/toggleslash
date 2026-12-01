@@ -1,0 +1,437 @@
+{
+  "scenarios": [
+    {
+      "name": "an override answers with no ruleset held, and only for its own flag",
+      "contract": "15",
+      "requires": ["env-override"],
+      "steps": [
+        {
+          "do": "script",
+          "route": "ruleset",
+          "answers": [
+            {
+              "hang": true
+            }
+          ]
+        },
+        {
+          "do": "create",
+          "options": {
+            "requestTimeoutMs": 500,
+            "env": {
+              "TGL_FLAG_CHECKOUT": "false"
+            }
+          }
+        },
+        {
+          "do": "evaluate",
+          "flag": "checkout",
+          "fallback": true,
+          "expect": {
+            "value": false,
+            "variationIndex": null,
+            "reason": {
+              "kind": "OVERRIDE"
+            }
+          }
+        },
+        {
+          "do": "evaluate",
+          "flag": "legacy",
+          "fallback": true,
+          "expect": {
+            "value": true,
+            "variationIndex": null,
+            "reason": {
+              "kind": "ERROR",
+              "code": "NOT_READY"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a value that is not JSON is the string as written",
+      "contract": "15",
+      "requires": ["env-override"],
+      "steps": [
+        {
+          "do": "create",
+          "options": {
+            "stream": false,
+            "env": {
+              "TGL_FLAG_CHECKOUT": "on"
+            }
+          }
+        },
+        {
+          "do": "ready",
+          "expect": true
+        },
+        {
+          "do": "evaluate",
+          "flag": "checkout",
+          "fallback": "off",
+          "expect": {
+            "value": "on",
+            "variationIndex": null,
+            "reason": {
+              "kind": "OVERRIDE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a JSON object is the object, matched to a variation in any member order",
+      "contract": "15",
+      "requires": ["env-override"],
+      "steps": [
+        {
+          "do": "ruleset",
+          "flags": [
+            {
+              "key": "limits",
+              "variations": [
+                {
+                  "max": 3,
+                  "tier": "free"
+                },
+                {
+                  "max": 10,
+                  "tier": "pro"
+                }
+              ],
+              "on": true,
+              "offVariation": 0,
+              "targets": [],
+              "prerequisites": [],
+              "rules": [],
+              "fallthrough": {
+                "variation": 0
+              },
+              "salt": "s",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "do": "create",
+          "options": {
+            "stream": false,
+            "env": {
+              "TGL_FLAG_LIMITS": "{ \"tier\": \"pro\", \"max\": 10 }"
+            }
+          }
+        },
+        {
+          "do": "ready",
+          "expect": true
+        },
+        {
+          "do": "evaluate",
+          "flag": "limits",
+          "fallback": {},
+          "expect": {
+            "value": {
+              "max": 10,
+              "tier": "pro"
+            },
+            "variationIndex": 1,
+            "reason": {
+              "kind": "OVERRIDE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an override answers for a flag that is off",
+      "contract": "15",
+      "requires": ["env-override"],
+      "steps": [
+        {
+          "do": "ruleset",
+          "flags": [
+            {
+              "key": "paused",
+              "variations": [false, true],
+              "on": false,
+              "offVariation": 0,
+              "targets": [],
+              "prerequisites": [],
+              "rules": [],
+              "fallthrough": {
+                "variation": 0
+              },
+              "salt": "s",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "do": "create",
+          "options": {
+            "stream": false,
+            "env": {
+              "TGL_FLAG_PAUSED": "true"
+            }
+          }
+        },
+        {
+          "do": "ready",
+          "expect": true
+        },
+        {
+          "do": "evaluate",
+          "flag": "paused",
+          "fallback": false,
+          "expect": {
+            "value": true,
+            "variationIndex": 1,
+            "reason": {
+              "kind": "OVERRIDE"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a value that is a variation counts under its index, and one that is not counts nothing",
+      "contract": "15",
+      "requires": ["env-override"],
+      "steps": [
+        {
+          "do": "create",
+          "options": {
+            "stream": false,
+            "hook": true,
+            "env": {
+              "TGL_FLAG_CHECKOUT": "false",
+              "TGL_FLAG_LEGACY": "\"beta\""
+            }
+          }
+        },
+        {
+          "do": "ready",
+          "expect": true
+        },
+        {
+          "do": "evaluate",
+          "flag": "checkout",
+          "fallback": true,
+          "times": 2,
+          "expect": {
+            "value": false,
+            "variationIndex": 0,
+            "reason": {
+              "kind": "OVERRIDE"
+            }
+          }
+        },
+        {
+          "do": "evaluate",
+          "flag": "legacy",
+          "fallback": null,
+          "expect": {
+            "value": "beta",
+            "variationIndex": null,
+            "reason": {
+              "kind": "OVERRIDE"
+            }
+          }
+        },
+        {
+          "do": "expect",
+          "hookEvents": {
+            "count": 3,
+            "events": [
+              {
+                "flagKey": "checkout",
+                "value": false,
+                "variationIndex": 0,
+                "reason": {
+                  "kind": "OVERRIDE"
+                }
+              },
+              {
+                "flagKey": "checkout",
+                "value": false,
+                "variationIndex": 0,
+                "reason": {
+                  "kind": "OVERRIDE"
+                }
+              },
+              {
+                "flagKey": "legacy",
+                "value": "beta",
+                "variationIndex": null,
+                "reason": {
+                  "kind": "OVERRIDE"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "do": "close"
+        },
+        {
+          "do": "expect",
+          "requests": {
+            "route": "events",
+            "count": 1,
+            "events": [
+              {
+                "flag": "checkout",
+                "variationIndex": 0,
+                "count": 2,
+                "day": "{{today}}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an override of the wrong type for the accessor is TYPE_MISMATCH",
+      "contract": "15",
+      "requires": ["env-override"],
+      "steps": [
+        {
+          "do": "create",
+          "options": {
+            "stream": false,
+            "env": {
+              "TGL_FLAG_CHECKOUT": "false"
+            }
+          }
+        },
+        {
+          "do": "ready",
+          "expect": true
+        },
+        {
+          "do": "evaluate",
+          "flag": "checkout",
+          "fallback": "x",
+          "expect": {
+            "value": "x",
+            "variationIndex": null,
+            "reason": {
+              "kind": "ERROR",
+              "code": "TYPE_MISMATCH"
+            }
+          },
+          "accessor": "string"
+        }
+      ]
+    },
+    {
+      "name": "overrides off ignores the variables",
+      "contract": "15",
+      "requires": ["env-override"],
+      "steps": [
+        {
+          "do": "create",
+          "options": {
+            "stream": false,
+            "overrides": false,
+            "env": {
+              "TGL_FLAG_CHECKOUT": "false"
+            }
+          }
+        },
+        {
+          "do": "ready",
+          "expect": true
+        },
+        {
+          "do": "evaluate",
+          "flag": "checkout",
+          "fallback": false,
+          "expect": {
+            "value": true,
+            "variationIndex": 1,
+            "reason": {
+              "kind": "FALLTHROUGH"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the name uppercases the key and turns every other character into an underscore",
+      "contract": "15",
+      "requires": ["env-override"],
+      "steps": [
+        {
+          "do": "ruleset",
+          "flags": [
+            {
+              "key": "new-checkout.v2",
+              "serves": false
+            },
+            {
+              "key": "new_checkout-v2",
+              "serves": false
+            },
+            {
+              "key": "newcheckout-v2",
+              "serves": false
+            }
+          ]
+        },
+        {
+          "do": "create",
+          "options": {
+            "stream": false,
+            "env": {
+              "TGL_FLAG_NEW_CHECKOUT_V2": "true"
+            }
+          }
+        },
+        {
+          "do": "ready",
+          "expect": true
+        },
+        {
+          "do": "evaluate",
+          "flag": "new-checkout.v2",
+          "fallback": false,
+          "expect": {
+            "value": true,
+            "variationIndex": 1,
+            "reason": {
+              "kind": "OVERRIDE"
+            }
+          }
+        },
+        {
+          "do": "evaluate",
+          "flag": "new_checkout-v2",
+          "fallback": false,
+          "expect": {
+            "value": true,
+            "variationIndex": 1,
+            "reason": {
+              "kind": "OVERRIDE"
+            }
+          }
+        },
+        {
+          "do": "evaluate",
+          "flag": "newcheckout-v2",
+          "fallback": false,
+          "expect": {
+            "value": false,
+            "variationIndex": 0,
+            "reason": {
+              "kind": "FALLTHROUGH"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

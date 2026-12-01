@@ -112,6 +112,12 @@ describe("usage errors exit 2 and call nothing", () => {
     ["a missing --project", ["flags", "list"], "--project is required"],
     ["a missing --env", ["flags", "on", "f", "--project", "p"], "--env is required"],
     ["a missing flag key", ["flags", "show", "--project", "p"], "takes the flag key"],
+    [
+      "a missing --project on flags variations",
+      ["flags", "variations", "f"],
+      "--project is required",
+    ],
+    ["a missing key on flags variations", ["flags", "variations", "-p", "p"], "takes the flag key"],
     ["an extra argument", ["projects", "list", "extra"], "takes no arguments"],
     ["an unknown option", ["projects", "list", "--bogus"], "projects list:"],
     ["a bad --archived", ["flags", "list", "-p", "p", "--archived", "maybe"], "--archived must be"],

@@ -20,6 +20,8 @@ canonical names are:
 | `url`, `sdkKey`, `stream` | `url`, `sdkKey`, `stream` |
 | `pollInterval`, `flushInterval`, `requestTimeout` | `pollIntervalMs`, `flushIntervalMs`, `requestTimeoutMs` (milliseconds) |
 | `hooks.afterEvaluation`, `onError` | `hooks.afterEvaluation`, `onError` |
+| `overrides`, `env`, `onWarning` | `overrides`, `env` (a `Record<string, string \| undefined>`, default `process.env`), `onWarning(message)` (default: one line to `process.stderr`) |
+| reason `OVERRIDE` | `{ kind: "OVERRIDE" }` in `DetailReason`, the SDK's own; the engine's `Reason` has no such kind |
 
 ```sh
 npm install @slashsuite/toggleslash-sdk   # it brings @slashsuite/toggleslash-engine with it
@@ -104,7 +106,8 @@ makes no request and never throws:
 `POST /sdk/v1/events` is sent every `flushIntervalMs` and on `close()`. **Counts only**: the body is
 `{ flag, variationIndex, count, day }`, never a context or a key. Only an evaluation the caller got the flag's
 value from is counted (not a fallback, a type mismatch or an unknown flag), and nothing is counted after
-`close()`. Batches are at most 500 entries (the server takes 1000). A `5xx`, `408`, `429` or network failure keeps
+`close()`. An [environment override](#environment-overrides) counts under its variation index, and not at all when
+its value is none of the flag's variations. Batches are at most 500 entries (the server takes 1000). A `5xx`, `408`, `429` or network failure keeps
 the counts for the next flush; any other `4xx` drops them, since the server would refuse them again.
 After a `429` with a valid `Retry-After` (capped at 5 minutes) no flush sends anything until it has passed. `close()` does not wait it
 out and does not ignore it: counts still held back then are lost, and `onError` says so.
@@ -144,7 +147,31 @@ createClient({
 | `requestTimeoutMs` | 10000 | per request, body included, so no single request outlasts it (`close()` waits for at most the in-flight flush and the final one) |
 | `hooks` | none | `{ afterEvaluation }`, see [Hooks](#hooks) |
 | `onError` | ignore | called with each failure; it may throw, and it is ignored if it does |
+| `overrides` | `true` | read `TGL_FLAG_` variables; `false` ignores them. See [Environment overrides](#environment-overrides) |
+| `env` | `process.env` | where those variables are read from, once, in `createClient` |
+| `onWarning` | one line to `process.stderr` | told once which override variables are set, by name; it may throw, and it is ignored if it does |
 | `fetch`, `clock`, `random` | the platform's | injected by the tests |
+
+## Environment overrides
+
+A variable named for a flag pins its value in this process, whatever the ruleset says, with no change on the server:
+
+```sh
+TGL_FLAG_NEW_CHECKOUT=true bun run dev
+TGL_FLAG_LIMITS='{"max":3}' bun test
+```
+
+The name is `TGL_FLAG_` and the key with letters uppercased and every other character outside `A-Z` and `0-9` as
+`_`; `toggleslash flags variations <flag> --project <project>` prints it with a value for each variation. The value
+is JSON, and anything that is not valid JSON is the string as written (`on` is the string `"on"`). The variables are
+read once, in `createClient`. An overridden flag answers its value with `reason: { kind: "OVERRIDE" }` before any
+ruleset has loaded, and for a flag that is off. `variationIndex` is the first variation equal to the value, or `null`.
+A fallback of another kind still gets `ERROR TYPE_MISMATCH`. Hooks run as for any evaluation.
+
+When any `TGL_FLAG_` variable is set, `createClient` calls `onWarning` once with their names, never their values;
+by default that is one line on `process.stderr`. `overrides: false` turns the feature off, and `env` reads another
+map than `process.env` (a test's, or a runtime's that has no `process`). The rules are the contract's
+[section 15](sdk-contract.md#15-environment-overrides).
 
 ## Secure mode: `signContext`
 

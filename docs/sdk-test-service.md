@@ -65,8 +65,11 @@ status is whole epoch milliseconds, or null.
 | `POST /sign` | `{ privateKeyPem, context }` | `{ "signature": string }`, the SDK's `signContext` (contract 14); `400 { "error": string }` when the SDK refuses the key or the context. Only with `sign-context` |
 
 **Options** for `POST /clients`: `url`, `sdkKey`, `stream` (boolean), `pollIntervalMs`,
-`flushIntervalMs`, `requestTimeoutMs`, each passed to the SDK when present. Then five switches the service
-implements itself:
+`flushIntervalMs`, `requestTimeoutMs`, `overrides` (boolean), each passed to the SDK when present, and `env`
+(an object of variable names to string values), which the service passes as the SDK's environment for overrides
+(contract 15) in place of the process's own: an absent `env` is an empty one, so a variable set where the service
+runs never reaches a scenario. A service whose SDK can read only the process environment sets those variables for
+the client it makes and removes them after. Then five switches the service implements itself:
 
 - `hook: true` installs an `afterEvaluation` hook that records each event.
 - `hookThrows: true` installs one that records each event and then throws.
@@ -83,11 +86,12 @@ Each of the last two times its `close` call and catches anything it throws, and 
 and `maxMs` (how long the call took to return, 0 before one). An async SDK's `close` (TypeScript's promise)
 is not awaited inside the callback: the time is how long the call took to return.
 
-**Capabilities.** There are two. `integer-accessor`: the language has an integer type and an integer
+**Capabilities.** There are three. `integer-accessor`: the language has an integer type and an integer
 accessor (contract section 4, "Typed languages"). A scenario that `requires` a capability the service does
 not list is skipped and reported as skipped. `sign-context`: the service answers `POST /sign` with the SDK's
 `signContext` (contract 14). Contract 14 makes the function a MUST, so every service lists it; a service that does
-not has its signing checks skipped and counted as skipped.
+not has its signing checks skipped and counted as skipped. `env-override`: the SDK reads environment overrides
+(contract 15) and the service passes `env` and `overrides` on; every scenario in `env-override.json` requires it.
 
 **Signing.** After the vectors the harness makes one P-256 key pair for the run with `node:crypto` (never written
 to disk or printed), and for each entry in `fixtures/signing/messages.json` sends `POST /sign` with the private PEM
@@ -118,7 +122,7 @@ above is the one exception): it answers
 ## Scenarios
 
 `fixtures/sdk/*.json` hold the scenarios, one file per area: `load`, `evaluation`, `stream`, `backoff`,
-`rate-limit`, `status`, `usage`, `hooks`, `close`, `privacy` and `redirects`. Each file is `{ "scenarios": [ ... ] }`
+`rate-limit`, `status`, `usage`, `hooks`, `close`, `privacy`, `redirects` and `env-override`. Each file is `{ "scenarios": [ ... ] }`
 and each scenario is:
 
 ```json
@@ -312,6 +316,22 @@ named here is in the file named before the colon.
 | close stops all requests, and is safe to call twice | close: close stops every request and is safe to call twice at once |
 | close still evaluates afterwards, from the last ruleset, and counts nothing | close: evaluation still answers from the ruleset after close |
 | close resolves ready() as false when closed before the first load | close: close before the first load settles ready false |
+
+### overrides.test.ts
+
+| Test | Scenario |
+| --- | --- |
+| overrideName prefixes TGL_FLAG_ and uppercases the key | env-override: the name uppercases the key and turns every other character into an underscore |
+| overrideName turns every character outside A-Z and 0-9 into an underscore | env-override: the name uppercases the key and turns every other character into an underscore |
+| overrideName gives two keys that differ only in separators the same name | env-override: the name uppercases the key and turns every other character into an underscore |
+| parseOverride reads JSON | env-override: a JSON object is the object, matched to a variation in any member order |
+| parseOverride keeps anything that is not JSON as the string written, coercing nothing | env-override: a value that is not JSON is the string as written |
+| readOverrides takes only TGL_FLAG_ variables with a name after the prefix | none: the harness sets only well-formed names |
+| jsonEqual compares objects by member, in any order, and arrays in order | env-override: a JSON object is the object, matched to a variation in any member order |
+| names the variables once through onWarning, never their values | none: the service silences `onWarning`, and the harness cannot see a log |
+| warns nothing when no variable is set, or when overrides are off | none: as above |
+| answers the override before the ruleset loads and after | env-override: an override answers with no ruleset held, and only for its own flag |
+| survives an onWarning that throws | none: the service's `onWarning` never throws |
 
 ### rate-limit.test.ts
 

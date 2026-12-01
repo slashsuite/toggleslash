@@ -33,7 +33,8 @@ toggleslash config set-token < ./admin-token   # the token on stdin, so it stays
 
 Every command that calls the server takes `--url <url>` and `--json`. `--json` prints exactly what the
 server sent, pretty-printed, so a script sees the API's own shapes (`flags show --env` nests the
-targeting under `config`; `keys revoke` prints `{"id": 7, "revoked": true}`). Without it you get a table
+targeting under `config`; `keys revoke` prints `{"id": 7, "revoked": true}`). The one exception is
+`flags variations`, which prints the rows it shows (below). Without it you get a table
 or `name: value` lines. `-p` is `--project` and `-e` is `--env`.
 
 ```
@@ -52,6 +53,7 @@ toggleslash envs delete <key> --project <project> --yes            delete an env
 
 toggleslash flags list --project <project> [--tag <tag>] [--archived false|true|all]
 toggleslash flags show <flag> --project <project> [--env <env>]    with --env, also its targeting there
+toggleslash flags variations <flag> --project <project>           each variation and the TGL_FLAG_ variable that pins it in an SDK
 toggleslash flags create <key> --project <project> [--name <name>] [--variations <json>] [--description <text>]
                           [--temporary] [--client-visible] [--owner <owner>] [--tag <tag>]... [--off-variation <n>] [--fallthrough-variation <n>]
 toggleslash flags archive <flag> --project <project>
@@ -87,6 +89,11 @@ toggleslash rulesets show <hash> --project <project> --env <env> [--flag <flag>]
   a JSON array (`--variations '["control","a","b"]'`). `flags on` and `flags off` use the server's `toggle`:
   they change `on` and nothing else, so they cannot undo someone else's targeting edit. `flags history`
   prints a page, newest first; when there is another page it ends with `more: add --cursor <cursor>`.
+- **`flags variations`** prints one row per variation: its index, its value as JSON, and the environment variable
+  that pins the flag to that value in a server SDK, `TGL_FLAG_<NAME>=<json>` (`docs/sdk-contract.md`, "Environment
+  overrides"). The name is `TGL_FLAG_` and the key uppercased, with every character outside `A-Z` and `0-9` as `_`
+  (`new-checkout` is `TGL_FLAG_NEW_CHECKOUT`). The value is compact JSON, so a string or an object needs single quotes
+  in a shell: `TGL_FLAG_LIMITS='{"max":3}'`. `--json` prints `[{"index", "value", "env"}]`. An unknown flag exits 1.
 - **Targeting and segments** are a JSON round trip, not one flag per rule field. `targeting show` prints the
   server's JSON for a flag in one environment (`on`, `offVariation`, `targets`, `prerequisites`, `rules`,
   `fallthrough`, `version`), always as JSON, with or without `--json`. Save it, edit it, and send it back with

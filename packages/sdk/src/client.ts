@@ -8,6 +8,7 @@ import {
 import { type Clock, systemClock } from "./clock.ts";
 import type { Fetch } from "./http.ts";
 import { repeat } from "./repeat.ts";
+import { jsonEqual, overrideName, readOverrides } from "./overrides.ts";
 import { type ClientStatus, RulesetSync } from "./sync.ts";
 import { UsageReporter } from "./usage.ts";
 
@@ -64,6 +65,18 @@ export interface ClientOptions {
   hooks?: Hooks;
   /** Told about every failure the SDK absorbs. It is never needed for correctness; an error it throws is ignored. */
   onError?: (error: unknown) => void;
+  /**
+   * Read `TGL_FLAG_<NAME>` variables from `env` once, at construction, and answer each one's value for its
+   * flag with reason `OVERRIDE` (default true). False ignores them.
+   */
+  overrides?: boolean;
+  /** Where the override variables are read from (default `process.env`). */
+  env?: Record<string, string | undefined>;
+  /**
+   * Told once, at construction, which override variables are set (names only, never values). The default
+   * writes one line to `process.stderr`; an error it throws is ignored.
+   */
+  onWarning?: (message: string) => void;
 }
 
 /** Why the caller got its fallback, on top of the engine's own errors. */
@@ -71,6 +84,7 @@ export type SdkErrorCode = ErrorCode | "NOT_READY" | "TYPE_MISMATCH" | "EVALUATI
 
 export type DetailReason =
   | Exclude<Reason, { kind: "ERROR" }>
+  | { kind: "OVERRIDE" }
   | { kind: "ERROR"; code: SdkErrorCode };
 
 export interface VariationDetail<T> {
@@ -126,6 +140,37 @@ function versionOf(ruleset: Ruleset | null, flagKey: string): number | null {
   return entry?.status === "ready" ? entry.flag.version : null;
 }
 
+/** The first variation of the flag, as the ruleset holds it, that equals `value`, or null. */
+function indexOfValue(ruleset: Ruleset | null, flagKey: string, value: unknown): number | null {
+  const entry = ruleset?.flags.get(flagKey);
+  if (entry?.status !== "ready") return null;
+  const index = entry.flag.variations.findIndex((variation) => jsonEqual(variation, value));
+  return index === -1 ? null : index;
+}
+
+function processEnv(): Record<string, string | undefined> {
+  return typeof process === "undefined" ? {} : process.env;
+}
+
+/** Reads the overrides once and names them, never their values, through `onWarning` (contract 15). */
+function startOverrides(options: ClientOptions): Map<string, unknown> {
+  if (options.overrides === false) return new Map<string, unknown>();
+  const overrides = readOverrides(options.env ?? processEnv());
+  if (overrides.size > 0) {
+    const names = [...overrides.keys()].toSorted().join(", ");
+    try {
+      (options.onWarning ?? writeWarning)(`toggleslash: environment overrides set: ${names}`);
+    } catch {
+      // A faulty warning hook must not break the SDK.
+    }
+  }
+  return overrides;
+}
+
+function writeWarning(message: string): void {
+  if (typeof process !== "undefined") process.stderr.write(`${message}\n`);
+}
+
 function fallbackDetail<T>(fallback: T, code: SdkErrorCode): VariationDetail<T> {
   return { value: fallback, variationIndex: null, reason: { kind: "ERROR", code } };
 }
@@ -136,6 +181,7 @@ class ToggleSlashClient implements Client {
   private readonly clock: Clock;
   private readonly onError: (error: unknown) => void;
   private readonly afterEvaluation: Hooks["afterEvaluation"];
+  private readonly overrides: Map<string, unknown>;
   private readonly firstLoad = Promise.withResolvers<boolean>();
   private readonly flushLoop = new AbortController();
   private closing: Promise<void> | null = null;
@@ -153,6 +199,7 @@ class ToggleSlashClient implements Client {
       }
     };
     this.afterEvaluation = readHook(options.hooks);
+    this.overrides = startOverrides(options);
     const baseUrl = typeof options.url === "string" ? options.url.replace(/\/+$/, "") : "";
     const shared = {
       baseUrl,
@@ -227,6 +274,10 @@ class ToggleSlashClient implements Client {
     context: Context,
     fallback: T,
   ): VariationDetail<T> {
+    if (this.overrides.size > 0) {
+      const name = overrideName(flagKey);
+      if (this.overrides.has(name)) return this.overridden(ruleset, flagKey, name, fallback);
+    }
     if (ruleset === null) return fallbackDetail(fallback, "NOT_READY");
     const result = evaluate(ruleset, flagKey, context);
     const { value, variationIndex, reason } = result;
@@ -234,6 +285,19 @@ class ToggleSlashClient implements Client {
     if (!sameKind(value, fallback)) return fallbackDetail(fallback, "TYPE_MISMATCH");
     if (!this.closing) this.usage.record(flagKey, variationIndex);
     return { value, variationIndex, reason };
+  }
+
+  private overridden<T>(
+    ruleset: Ruleset | null,
+    flagKey: string,
+    name: string,
+    fallback: T,
+  ): VariationDetail<T> {
+    const value = this.overrides.get(name);
+    if (!sameKind(value, fallback)) return fallbackDetail(fallback, "TYPE_MISMATCH");
+    const variationIndex = indexOfValue(ruleset, flagKey, value);
+    if (variationIndex !== null && !this.closing) this.usage.record(flagKey, variationIndex);
+    return { value, variationIndex, reason: { kind: "OVERRIDE" } };
   }
 
   private runFlushLoop(intervalMs: number): Promise<void> {

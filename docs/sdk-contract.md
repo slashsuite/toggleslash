@@ -55,6 +55,9 @@ The canonical options are below.
 | `requestTimeout` | 10 s | the longest any one request may take, body included. |
 | `hooks.afterEvaluation` | none | called after each evaluation ([section 10](#10-hooks-and-errors)). |
 | `onError` | ignore | told about every failure the SDK absorbs. |
+| `overrides` | on | read the environment overrides ([section 15](#15-environment-overrides)). Off ignores them. |
+| `env` | the process environment | where the overrides are read from: a map of variable names to values. |
+| `onWarning` | one line to standard error | told once, at `create`, which override variables are set: names only, never a value. |
 
 A language uses its own casing and idioms for all of these: `variation_detail`, `VariationDetail`, an
 options struct, a builder, functional options, a duration type in place of the number. It MUST keep the
@@ -64,7 +67,7 @@ language MAY add options (an injected HTTP client, a clock or a source of jitter
 
 The values the SDK exposes keep their canonical spelling, mapped onto the language's usual type for a
 closed set (an enum, a constant, a symbol) without losing the spelling: the reason kinds (`OFF`,
-`PREREQUISITE_FAILED`, `TARGET_MATCH`, `RULE_MATCH`, `FALLTHROUGH`, `ERROR`), the error codes of
+`PREREQUISITE_FAILED`, `TARGET_MATCH`, `RULE_MATCH`, `FALLTHROUGH`, `OVERRIDE`, `ERROR`), the error codes of
 [section 4](#4-evaluation-results), the stream states and the `lastError` codes of
 [section 8](#8-status).
 
@@ -84,7 +87,8 @@ exception: the evaluator answers `ERROR INVALID_CONTEXT`, and the caller gets it
 **variation index** (a whole number, or null, or the language's "none", whenever the value is the
 fallback) and the **reason**.
 
-The reason is one of the kinds of `evaluation.md`. An `ERROR` reason carries a code: the evaluator's
+The reason is one of the kinds of `evaluation.md`, or `OVERRIDE`, which only the SDK gives
+([section 15](#15-environment-overrides)). An `ERROR` reason carries a code: the evaluator's
 (`INVALID_CONTEXT`, `FLAG_NOT_FOUND`, `SEGMENT_NOT_FOUND`, `MALFORMED_FLAG`, `MALFORMED_SEGMENT`,
 `PREREQUISITE_CYCLE`, `PREREQUISITE_DEPTH_EXCEEDED`) or one of the SDK's own:
 
@@ -94,7 +98,8 @@ The reason is one of the kinds of `evaluation.md`. An `ERROR` reason carries a c
 | `TYPE_MISMATCH` | the flag served a value of a different kind than the fallback. |
 | `EVALUATION_FAILED` | the evaluation raised something it should not have. The failure goes to `onError`. |
 
-The result is built in this order:
+The result is built in this order. Before step 1, an environment override for the flag answers instead of
+every step below ([section 15](#15-environment-overrides)); the type check of step 3 still applies to it.
 
 1. No ruleset held: the fallback, no variation index, reason `ERROR NOT_READY`.
 2. Evaluate to `evaluation.md`. If the result has no variation index (an `ERROR`, or `OFF` or
@@ -102,8 +107,9 @@ The result is built in this order:
    **the evaluator's reason unchanged**.
 3. Otherwise compare the served value with the fallback (below). A mismatch gives the fallback, no
    variation index and `ERROR TYPE_MISMATCH`.
-4. Otherwise the value, its variation index and the evaluator's reason. This is the only result that is
-   counted ([section 9](#9-usage-counts)).
+4. Otherwise the value, its variation index and the evaluator's reason. This is the only result of these
+   steps that is counted ([section 9](#9-usage-counts)); an override is counted as
+   [section 15](#15-environment-overrides) says.
 5. If step 2 to 4 raised anything, the caller gets the fallback, no variation index and
    `ERROR EVALUATION_FAILED`.
 
@@ -370,7 +376,9 @@ sees it.
 **What counts.** An evaluation counts when the caller got the flag's value from the ruleset: the result of
 [section 4](#4-evaluation-results) step 4, meaning a variation index exists and the kind matched. It does
 not count a fallback, a `TYPE_MISMATCH`, `NOT_READY`, `EVALUATION_FAILED`, an unknown flag or any other
-`ERROR`. A hook that fails does not change it. `variation` and `variationDetail` count once per call.
+`ERROR`. A hook that fails does not change it. `variation` and `variationDetail` count once per call. An
+environment override ([section 15](#15-environment-overrides)) counts under its variation index when it has one, and
+counts nothing when its index is none.
 
 **What is kept.** Counts are summed per (flag key, variation index, UTC day). The day is the UTC date at
 the moment of the evaluation, as `yyyy-MM-dd`. Recording is an in-memory add, cheap enough for a request
@@ -482,7 +490,8 @@ identifies a user or a machine. A context goes to a hook only because the applic
 
 An SDK MAY add idiomatic extras that change none of the above:
 
-- a logger adapter (a function that turns `onError` values into the language's logging);
+- a logger adapter (a function that turns `onError` values into the language's logging); an SDK MAY also route
+  `onWarning` messages into that logging by default, in place of standard error;
 - a context builder or typed context classes;
 - typed accessors or a generic accessor ([section 4](#4-evaluation-results));
 - a `flush` operation that sends the pending counts now, under the rules of
@@ -520,3 +529,34 @@ signContext(privateKeyPem, context) -> string
   `error`, Python raises. This is the one call where that is allowed. It runs on the application's server, at the
   developer's hand, with a key and a context the developer wrote, not in evaluation, so a refusal is a mistake to
   fix and not a condition to absorb. Section 5.1 stays as it is for every other operation.
+
+## 15. Environment overrides
+
+An environment override pins one flag's value in one process, whatever the ruleset says: for a developer's
+machine, a test run or an incident, with no change on the server. It is on unless the `overrides` option is off.
+
+- **The name.** A flag's variable is `TGL_FLAG_` followed by its key with every ASCII letter `a` to `z`
+  uppercased and every character outside `A` to `Z` and `0` to `9` replaced by `_` (one `_` per UTF-16 code
+  unit of the key, so the rule needs no locale). `new-checkout.v2` is `TGL_FLAG_NEW_CHECKOUT_V2`. The match is
+  exact: `tgl_flag_new_checkout` overrides nothing. Two keys can map to one name (`new-checkout` and
+  `new_checkout`); both take that variable's value. The server's keys are lowercase letters, digits, `_` and `-`, so
+  only `-` and `_` collide there. `toggleslash flags variations` prints a flag's name and a value for each variation.
+- **The value.** The variable's text is parsed as JSON. Text that is not valid JSON is the string as written,
+  and nothing else is coerced: `true` is the boolean, `"on"` and `on` are both the string `on`, `True` is the
+  string `True`, `1` is the number. An empty variable is the empty string.
+- **When.** The SDK reads the `env` option (the process environment by default) once, in `create`. A variable set or
+  changed later has no effect on that client.
+- **The answer.** When the flag's variable is set, it answers before [section 4](#4-evaluation-results)'s step 1: the
+  value, with reason `OVERRIDE`, whether or not a ruleset is held, the flag is in it, or the flag is on. Its variation
+  index is the first of the flag's variations, in the ruleset held, that equals the value as JSON (numbers by value,
+  arrays in order, object members by name in any order), and none when no ruleset is held, the flag is not in it or
+  is malformed, or no variation equals it.
+- **The type check.** Section 4's mismatch rule applies to the value: an accessor of the wrong kind gets its
+  fallback, no variation index and `ERROR TYPE_MISMATCH`, not `OVERRIDE`.
+- **Hooks and usage.** `afterEvaluation` runs as for any evaluation, with the override's result and the held
+  ruleset's ETag and flag version. Usage counts the result under its variation index when it has one, and nothing
+  when it has none ([section 9](#9-usage-counts)).
+- **The warning.** When at least one `TGL_FLAG_` variable is set, `create` calls `onWarning` once with a message that
+  names every one of them and never a value (a value may be private). `onWarning` defaults to writing that message as
+  one line to standard error; an error it raises is ignored. It is not `onError`: an override is not a failure.
+- **Off.** With `overrides` off the SDK reads no variable and calls no `onWarning`.
