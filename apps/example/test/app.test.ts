@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createApp, type FlagClient } from "../src/app.ts";
 import { FLAGS } from "../src/flags.ts";
 import { USERS } from "../src/users.ts";
+import { stateOf } from "./state.ts";
 
 const CLIENT_KEY = "tgl_client_this-may-reach-a-browser";
 const SERVER_URL = "http://127.0.0.1:9";
@@ -43,10 +44,10 @@ describe("GET /state", () => {
     const response = get(app(client), "/state?user=pro-user");
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
-    const state = JSON.parse(await response.text());
+    const state = stateOf(await response.text());
 
     expect(state.user).toEqual({ key: "pro-user", attributes: { plan: "pro", country: "NL" } });
-    expect(state.flags.map((f: { key: string }) => f.key)).toEqual(FLAGS.map((f) => f.key));
+    expect(state.flags.map((f) => f.key)).toEqual(FLAGS.map((f) => f.key));
     expect(state.flags[1]).toEqual({
       key: "banner-text",
       value: "Hello",
@@ -68,7 +69,7 @@ describe("GET /state", () => {
 
   it("serves the first user when none is named and refuses one it does not know", async () => {
     const { client } = fakeClient();
-    const named = JSON.parse(await get(app(client), "/state").text());
+    const named = stateOf(await get(app(client), "/state").text());
     expect(named.user.key).toBe("free-user");
 
     const unknown = get(app(client), "/state?user=nobody");
@@ -78,11 +79,8 @@ describe("GET /state", () => {
   it("reads one more flag when asked with ?flag=, once, and refuses what is not a key", async () => {
     const { client, asked } = fakeClient({ "journey-flag": true });
     const handler = app(client);
-    const state = JSON.parse(await get(handler, "/state?flag=journey-flag").text());
-    expect(state.flags.map((f: { key: string }) => f.key)).toEqual([
-      ...FLAGS.map((f) => f.key),
-      "journey-flag",
-    ]);
+    const state = stateOf(await get(handler, "/state?flag=journey-flag").text());
+    expect(state.flags.map((f) => f.key)).toEqual([...FLAGS.map((f) => f.key), "journey-flag"]);
     expect(state.flags.at(-1)).toMatchObject({ key: "journey-flag", value: true });
 
     asked.length = 0;

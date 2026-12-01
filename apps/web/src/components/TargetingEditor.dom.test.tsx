@@ -140,7 +140,7 @@ test("a version conflict keeps the typing, says to reload, and refuses again", a
   expect(page.getByText("Someone else changed this flag")).toBeTruthy();
   await user.click(saveButton);
   expect(save).toHaveBeenCalledTimes(2);
-  expect(save).toHaveBeenLastCalledWith({ data: expect.objectContaining({ version: 3 }) });
+  expect(save.mock.lastCall?.[0]?.data).toMatchObject({ version: 3 });
   expect(valueOf(values)).toBe("NL, DE, BE, FR");
   expect(page.getByText("Someone else changed this flag")).toBeTruthy();
   expect(onSaved).not.toHaveBeenCalled();

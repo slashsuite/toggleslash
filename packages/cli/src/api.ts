@@ -17,7 +17,7 @@ export interface Api {
 }
 
 /** Query parameters; `undefined` ones are left out. */
-export type Query = Readonly<Record<string, string | undefined>>;
+type Query = Readonly<Record<string, string | undefined>>;
 
 const TIMEOUT_MS = 30_000;
 

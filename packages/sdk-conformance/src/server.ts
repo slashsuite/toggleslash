@@ -136,10 +136,11 @@ export class FakeServer {
 
   /** Writes chunks to every open stream, a short pause apart. */
   async writeChunks(chunks: Uint8Array[]): Promise<void> {
-    for (const [index, chunk] of chunks.entries()) {
+    await chunks.reduce(async (written: Promise<void>, chunk, index) => {
+      await written;
       if (index > 0) await Bun.sleep(CHUNK_GAP_MS);
       this.write([chunk]);
-    }
+    }, Promise.resolve());
   }
 
   dropStreams(): void {
@@ -273,11 +274,14 @@ export class FakeServer {
     end: boolean,
   ): Promise<void> {
     try {
-      for (const [index, chunk] of chunks.entries()) {
+      const open = await chunks.reduce(async (going: Promise<boolean>, chunk, index) => {
+        if (!(await going)) return false;
         if (index > 0) await Bun.sleep(CHUNK_GAP_MS);
-        if (!this.streams.has(controller)) return;
+        if (!this.streams.has(controller)) return false;
         controller.enqueue(chunk);
-      }
+        return true;
+      }, Promise.resolve(true));
+      if (!open) return;
       if (end) {
         this.streams.delete(controller);
         controller.close();

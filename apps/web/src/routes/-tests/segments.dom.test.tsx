@@ -132,8 +132,9 @@ describe("editing a segment", () => {
     expect(error.textContent).toContain("Someone else changed this segment");
     expect(error.textContent).toContain("reload the page");
     expect(valueOf(included)).toBe("alice\ncarol");
-    expect(saveSegment).toHaveBeenCalledWith({
-      data: expect.objectContaining({ segment: "beta-testers", version: 1 }),
+    expect(vi.mocked(saveSegment).mock.lastCall?.[0]?.data).toMatchObject({
+      segment: "beta-testers",
+      version: 1,
     });
   });
 });

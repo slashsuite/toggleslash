@@ -26,7 +26,7 @@ export interface Config {
   version: number;
 }
 
-export interface Named {
+interface Named {
   key: string;
   name: string;
   createdAt: string;
@@ -261,7 +261,7 @@ function shopSegments(): SegmentRow[] {
   ];
 }
 
-export function fixture(): Store {
+function fixture(): Store {
   return {
     projects: [named("shop", "Shop"), named("docs", "Docs")],
     environments: {

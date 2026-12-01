@@ -13,6 +13,7 @@ import {
   str,
 } from "./json.ts";
 import type { Answer, Route } from "./server.ts";
+import { repeat } from "./repeat.ts";
 import { errorCount, fill, type RunState, withSentinel } from "./state.ts";
 
 type Step = (state: RunState, step: Rec) => Promise<void> | void;
@@ -95,13 +96,14 @@ function answer(raw: unknown, state: RunState): Answer {
 
 async function waitUntil(state: RunState, step: Rec): Promise<void> {
   const deadline = performance.now() + num(step, "withinMs");
-  for (;;) {
+  await repeat(async () => {
     const problem = await runChecks(state, step);
-    if (problem === null) return;
+    if (problem === null) return false;
     if (performance.now() > deadline)
       throw new Error(`not so within ${num(step, "withinMs")} ms: ${problem}`);
     await Bun.sleep(POLL_MS);
-  }
+    return true;
+  });
 }
 
 async function timed<T>(step: Rec, what: string, run: () => Promise<T>): Promise<T> {
@@ -149,7 +151,12 @@ async function evaluate(state: RunState, step: Rec): Promise<void> {
   const context = step["context"] === undefined ? "{{context}}" : step["context"];
   const expected =
     step["expect"] === undefined ? null : record(fill(step["expect"], state), "expect");
-  for (const flagKey of flagKeys(step)) {
+  const keys = flagKeys(step);
+  let at = 0;
+  // One at a time, in the order the step lists them.
+  await repeat(async () => {
+    const flagKey = keys[at++];
+    if (flagKey === undefined) return false;
     const body = {
       flagKey,
       context: withSentinel(fill(context, state), state.sentinel),
@@ -162,7 +169,8 @@ async function evaluate(state: RunState, step: Rec): Promise<void> {
     const problem = expected === null ? null : partialMismatch(result, expected);
     if (problem !== null)
       throw new Error(`evaluate ${flagKey}: ${problem} (answer: ${show(result)})`);
-  }
+    return true;
+  });
 }
 
 async function close(state: RunState, step: Rec): Promise<void> {

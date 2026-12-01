@@ -1,7 +1,8 @@
 import { createRuleset, type Ruleset } from "@slashsuite/toggleslash-engine";
 import { type Clock, startTimer } from "./clock.ts";
 import { type Fetch, linkedController, retryAfterMs, TimeoutError, withTimeout } from "./http.ts";
-import { SseParser } from "./sse.ts";
+import { repeat } from "./repeat.ts";
+import { type SseEvent, SseParser } from "./sse.ts";
 
 /** `off`: `stream: false`. `connecting`: opening it, or the first load. `connected`: the server's `connected` event arrived. `disconnected`: down, waiting to retry (polling meanwhile). `closed`: after `close()`. */
 export type StreamState = "off" | "connecting" | "connected" | "disconnected" | "closed";
@@ -108,17 +109,19 @@ export class RulesetSync {
     await this.refresh();
     onFirstLoad();
     let failures = 0;
-    while (!this.lifetime.signal.aborted) {
+    await repeat(async () => {
+      if (this.lifetime.signal.aborted) return false;
       // A 429 on the ruleset says wait, and without this the stream would be asked straight after it.
       if (this.options.stream) await this.sleep(0);
-      if (this.lifetime.signal.aborted) return;
+      if (this.lifetime.signal.aborted) return false;
       const connected = this.options.stream ? await this.follow() : false;
       failures = connected ? 0 : failures + 1;
       await this.sleep(this.delay(failures));
       // Sleep first: the ruleset was only just loaded, or the stream only just failed. A stream that was
       // up needs no poll, since reconnecting announces the tag and catches up on its own.
       if (!connected && !this.lifetime.signal.aborted) await this.refresh();
-    }
+      return true;
+    });
   }
 
   /** Sleeps for `ms`, or until the server's `Retry-After` has passed if that is later. */
@@ -235,25 +238,33 @@ export class RulesetSync {
   ): Promise<void> {
     const decoder = new TextDecoder();
     const parser = new SseParser();
-    for (;;) {
+    await repeat(async () => {
       watchdog.arm(STREAM_IDLE_MS, "the stream went quiet");
       const { done, value } = await reader.read();
-      if (done) return;
-      for (const event of parser.feed(decoder.decode(value, { stream: true }))) {
-        if (event.event !== "changed" && event.event !== "connected") continue;
-        if (event.event === "connected") {
-          state.connected = true;
-          this.streamState = "connected";
-          this.lastError = null;
-        }
-        if (!(await this.onTag(event.data))) {
-          // The fetch the stream asked for failed, and a stream that stays up would never retry it.
-          // End it and count it as not connected, so the backoff and the poll take over.
-          state.connected = false;
-          return;
-        }
-      }
+      if (done) return false;
+      // One event at a time and in order: each may fetch the ruleset, and the next must see the result.
+      return parser
+        .feed(decoder.decode(value, { stream: true }))
+        .reduce<Promise<boolean>>(
+          (going, event) => going.then((on) => on && this.onEvent(event, state)),
+          Promise.resolve(true),
+        );
+    });
+  }
+
+  /** False when the stream should end. */
+  private async onEvent(event: SseEvent, state: { connected: boolean }): Promise<boolean> {
+    if (event.event !== "changed" && event.event !== "connected") return true;
+    if (event.event === "connected") {
+      state.connected = true;
+      this.streamState = "connected";
+      this.lastError = null;
     }
+    if (await this.onTag(event.data)) return true;
+    // The fetch the stream asked for failed, and a stream that stays up would never retry it.
+    // End it and count it as not connected, so the backoff and the poll take over.
+    state.connected = false;
+    return false;
   }
 
   /** The stream names the ruleset's ETag; fetch only when it is not the one held. */

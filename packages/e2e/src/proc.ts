@@ -1,3 +1,5 @@
+import { repeat } from "@slashsuite/toggleslash-sdk/shared";
+
 const LOG_LIMIT = 64 * 1024;
 
 export interface ManagedProcess {
@@ -76,7 +78,8 @@ export async function waitReady(
     ended.code = code;
   });
   const deadline = Date.now() + timeoutMs;
-  while (!(await check())) {
+  await repeat(async () => {
+    if (await check()) return false;
     if (ended.code !== null) {
       throw new Error(`${proc.name} exited (${ended.code}) before ${what}:\n${proc.log()}`);
     }
@@ -84,7 +87,8 @@ export async function waitReady(
       throw new Error(`${proc.name} was not ready (${what}) in ${timeoutMs} ms:\n${proc.log()}`);
     }
     await Bun.sleep(50);
-  }
+    return true;
+  });
 }
 
 /** Runs a command to its end; its output is part of the error when it fails. */

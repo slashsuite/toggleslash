@@ -87,16 +87,12 @@ for (const { name, url, environmentPicker, controls } of PAGES) {
     const header = [page.getByLabel("Project"), page.getByRole("button", { name: "Sign out" })];
     if (environmentPicker) header.push(page.getByLabel("Environment"));
     const shown = [...header, ...controls(page)];
-    for (const control of shown) {
-      await expect(control).toBeVisible();
-      await expect(control).toBeDisabled();
-    }
+    await Promise.all(shown.map((control) => expect(control).toBeVisible()));
+    await Promise.all(shown.map((control) => expect(control).toBeDisabled()));
     expect(held.length).toBeGreaterThan(0);
 
     release();
-    for (const control of shown) {
-      await expect(control).toBeEnabled();
-    }
+    await Promise.all(shown.map((control) => expect(control).toBeEnabled()));
   });
 }
 
@@ -116,12 +112,12 @@ test("the flag page's name field and save button are disabled until React hydrat
   ];
   const saveDetails = page.getByRole("button", { name: "Save details" });
   await expect(page.getByLabel("Name")).toBeVisible();
-  for (const control of gated) await expect(control).toBeDisabled();
+  await Promise.all(gated.map((control) => expect(control).toBeDisabled()));
   await expect(saveDetails).toBeDisabled();
   expect(held.length).toBeGreaterThan(0);
 
   release();
-  for (const control of gated) await expect(control).toBeEnabled();
+  await Promise.all(gated.map((control) => expect(control).toBeEnabled()));
   await page.getByLabel("Name").fill("Checkout v2 (gated)");
   await expect(saveDetails).toBeEnabled();
 });

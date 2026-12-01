@@ -138,7 +138,13 @@ describe("never throws at a caller", () => {
       variationIndex: null,
       reason: { kind: "ERROR", code: "INVALID_CONTEXT" },
     });
-    expect(client.variation("checkout", JSON.parse("null"), "x")).toBe("x");
+    // A caller without types can pass anything as the context.
+    const nullContext: unknown = Reflect.apply(client.variation.bind(client), undefined, [
+      "checkout",
+      null,
+      "x",
+    ]);
+    expect(nullContext).toBe("x");
     expect(client.variation("nope", user, 3)).toBe(3);
   });
 

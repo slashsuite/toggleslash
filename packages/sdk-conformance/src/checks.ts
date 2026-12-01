@@ -13,13 +13,20 @@ import {
 import { checkRequests } from "./requests.ts";
 import { errorCount, fill, mark, type RunState } from "./state.ts";
 
-const STREAM_STATES = ["off", "connecting", "connected", "disconnected", "closed"];
+const STREAM_STATES = new Set(["off", "connecting", "connected", "disconnected", "closed"]);
 const ERROR_CODE = /^(http_\d{3}|timeout|bad_ruleset|network)$/;
-const CHECKS = ["requests", "status", "errors", "hookEvents", "openStreams", "callbackClose"];
-const CALLBACK_CLOSE_FIELDS = ["calls", "threw", "maxMs"];
+const CHECKS = new Set([
+  "requests",
+  "status",
+  "errors",
+  "hookEvents",
+  "openStreams",
+  "callbackClose",
+]);
+const CALLBACK_CLOSE_FIELDS = new Set(["calls", "threw", "maxMs"]);
 
 function checkNames(step: Rec): string[] {
-  return Object.keys(step).filter((name) => CHECKS.includes(name));
+  return Object.keys(step).filter((name) => CHECKS.has(name));
 }
 
 function client(state: RunState): string {
@@ -42,7 +49,7 @@ function fieldKinds(status: Rec): string | null {
   if (etag !== null && typeof etag !== "string") return `status etag is ${show(etag)}`;
   if (lastSyncAt !== null && !Number.isInteger(lastSyncAt))
     return `status lastSyncAt is ${show(lastSyncAt)}, not whole epoch ms or null`;
-  if (typeof stream !== "string" || !STREAM_STATES.includes(stream))
+  if (typeof stream !== "string" || !STREAM_STATES.has(stream))
     return `status stream is ${show(stream)}`;
   if (lastError !== null && !(typeof lastError === "string" && ERROR_CODE.test(lastError)))
     return `status lastError is ${show(lastError)}`;
@@ -105,8 +112,7 @@ async function checkCallbackClose(state: RunState, raw: unknown): Promise<string
   const answer = await state.service.client(client(state), "callback-close", "GET");
   const want = record(raw, "callbackClose");
   for (const name of Object.keys(want)) {
-    if (!CALLBACK_CLOSE_FIELDS.includes(name))
-      throw new Error(`callbackClose has no field "${name}"`);
+    if (!CALLBACK_CLOSE_FIELDS.has(name)) throw new Error(`callbackClose has no field "${name}"`);
     const actual = answer[name];
     if (typeof actual !== "number")
       return `callback-close ${name} was ${show(actual)}, not a number`;
@@ -117,12 +123,13 @@ async function checkCallbackClose(state: RunState, raw: unknown): Promise<string
 }
 
 /** Runs every check the step names. */
-export async function runChecks(state: RunState, step: Rec): Promise<string | null> {
-  for (const name of checkNames(step)) {
-    const problem = await runCheck(state, name, step[name]);
-    if (problem !== null) return problem;
-  }
-  return null;
+export function runChecks(state: RunState, step: Rec): Promise<string | null> {
+  // In order, stopping at the first problem: a later check may wait on what an earlier one saw.
+  return checkNames(step).reduce<Promise<string | null>>(
+    (found, name) =>
+      found.then(async (problem) => problem ?? (await runCheck(state, name, step[name]))),
+    Promise.resolve(null),
+  );
 }
 
 function runCheck(

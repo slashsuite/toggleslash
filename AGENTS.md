@@ -36,7 +36,9 @@ A small moon workspace (moon 2.6.5) on Bun workspaces. `.moon/workspace.yml` lis
 
 `bunfig.toml` sets `[install] linker = "isolated"` and `globalStore = true` (the shared package store that
 makes a warm worktree install fast): a package sees its own declared dependencies and the root's, not
-another package's. Declare what a package imports in that package's `package.json`.
+another package's. Declare what a package imports in that package's `package.json`. A dependency that two or more packages declare is
+pinned once, in the root `workspaces.catalog`, and each package names it `catalog:`; a published package's
+`peerDependencies` stay ranges.
 
 CI runs on GitHub-hosted `ubuntu-latest`, so a pull request from a fork runs with a read-only token. `scripts/check-workflows.ts` (run by the `checks` job) forbids a self-hosted runner in any workflow and any trigger a fork can drive beyond `pull_request`: a workflow takes only `push`, `pull_request`, `workflow_dispatch` and `workflow_call`.
 
@@ -45,7 +47,8 @@ A change is green when all of these pass **from the worktree**:
 ```bash
 bun install                       # FIRST: a fresh worktree has no node_modules
 bun run typecheck                 # moon run :typecheck  (tsc, strict)
-bun run lint                      # moon run :lint  (oxlint --type-aware --deny-warnings + check-slop; server:lint: dotnet format --verify-no-changes), then check-dashes over every tracked file
+bun run lint                      # moon run :lint  (oxlint --type-aware --deny-warnings + check-slop; server:lint: dotnet format --verify-no-changes), then check-dashes over every tracked file, then knip (knip.json: unused files, exports and dependencies)
+bun run audit                     # bun audit: known advisories in the locked dependencies (CI runs it after install)
 bun run format:check              # oxfmt --check  (`bun run format` fixes)
 bun run parity:check              # the feature parity matrix matches this tree
 bun run test                      # moon run :test  (Vitest under the Bun runtime, and xunit for the server)

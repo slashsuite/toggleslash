@@ -10,7 +10,7 @@ describe("routeTree.gen.ts", () => {
       typeof config === "object" && config !== null && "routeTreeFileFooter" in config
         ? config.routeTreeFileFooter
         : undefined;
-    const footer = Array.isArray(footers) ? footers[0] : undefined;
+    const footer: unknown = Array.isArray(footers) ? footers[0] : undefined;
     if (typeof footer !== "string") {
       throw new Error("tsr.config.json has no routeTreeFileFooter string entry");
     }

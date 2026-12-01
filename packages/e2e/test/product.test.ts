@@ -41,6 +41,13 @@ const flagIn = (answer: unknown): Record<string, unknown> => {
   return record(Array.isArray(flags) ? flags[0] : undefined);
 };
 
+/** Runs `step` on each item, one after the other, in order. */
+const inOrder = <T>(items: readonly T[], step: (item: T) => Promise<unknown>): Promise<void> =>
+  items.reduce<Promise<void>>(
+    (previous, item) => previous.then(async () => void (await step(item))),
+    Promise.resolve(),
+  );
+
 describe.skipIf(skip)("server, CLI and SDK end to end", () => {
   let scratch = "";
   let server: RunningServer | null = null;
@@ -227,10 +234,10 @@ describe.skipIf(skip)("server, CLI and SDK end to end", () => {
       });
     }
 
-    for (const flag of FLAGS) await create(flag.key, flag.variations);
+    await inOrder(FLAGS, (flag) => create(flag.key, flag.variations));
     await admin.send("POST", `/api/v1/projects/${PROJECT}/environments/${ENV}/segments`, SEGMENT);
     // In order, with `ready-marker` last: the SDK having it means it has every change above it (a ruleset is one snapshot).
-    for (const flag of FLAGS) await configure(flag.key, flag.config);
+    await inOrder(FLAGS, (flag) => configure(flag.key, flag.config));
     await until(
       "the SDK to serve the last change",
       () => sdk().variation("ready-marker", { key: "someone" }, FALLBACK) === true,
@@ -238,7 +245,8 @@ describe.skipIf(skip)("server, CLI and SDK end to end", () => {
 
     let compared = 0;
     const served = new Set<string>();
-    for (const context of contexts()) {
+    // One context at a time, so the comparison stays under the server's per-key rate limit.
+    await inOrder(contexts(), async (context) => {
       const response = await fetch(`${server?.url}/sdk/v1/evaluate`, {
         method: "POST",
         headers: { Authorization: `Bearer ${clientKey}`, "Content-Type": "application/json" },
@@ -265,7 +273,7 @@ describe.skipIf(skip)("server, CLI and SDK end to end", () => {
         served.add(`${flag}:${local.variationIndex}:${local.reason.kind}`);
         compared += 1;
       }
-    }
+    });
     // Every flag is compared for every context, and the set reaches more than one branch of each rule.
     expect(compared).toBe(contexts().length * 8);
     for (const reason of [

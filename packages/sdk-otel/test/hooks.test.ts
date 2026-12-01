@@ -255,8 +255,8 @@ describe("the feature_flag.evaluation event", () => {
   it("refuses to be made without a project or an environment", () => {
     expect(() => createTracingHooks({ ...BASE, project: "" })).toThrow(TypeError);
     expect(() => createTracingHooks({ ...BASE, environment: "" })).toThrow(TypeError);
-    expect(() => Reflect.apply(createTracingHooks, undefined, [{ environment: "x" }])).toThrow(
-      TypeError,
-    );
+    expect(() => {
+      Reflect.apply(createTracingHooks, undefined, [{ environment: "x" }]);
+    }).toThrow(TypeError);
   });
 });

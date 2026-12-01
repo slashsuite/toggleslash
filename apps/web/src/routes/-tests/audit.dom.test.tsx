@@ -25,7 +25,8 @@ test("says when nothing matches the filters", async () => {
   );
   expect(page.getByText("No event matches these filters.")).toBeTruthy();
   expect(page.queryByRole("list", { name: "Audit trail" })).toBeNull();
-  expect(loadAudit).toHaveBeenCalledWith({
-    data: expect.objectContaining({ project: "shop", flag: "no-such-flag" }),
+  expect(vi.mocked(loadAudit).mock.lastCall?.[0]?.data).toMatchObject({
+    project: "shop",
+    flag: "no-such-flag",
   });
 });

@@ -14,7 +14,28 @@ interface PageConfig {
 
 const element = document.getElementById("config");
 if (element === null) throw new Error("the page has no #config element");
-const config: PageConfig = JSON.parse(element.textContent ?? "");
+const config = pageConfig(element.textContent ?? "");
+
+/** The `#config` JSON, checked as far as this bundle relies on it; the SDK checks the context itself. */
+function pageConfig(text: string): PageConfig {
+  const value: unknown = JSON.parse(text);
+  if (!isPageConfig(value)) throw new Error("the page's #config element is not a page config");
+  return value;
+}
+
+function isPageConfig(value: unknown): value is PageConfig {
+  if (typeof value !== "object" || value === null) return false;
+  const user: unknown = Reflect.get(value, "user");
+  const signature: unknown = Reflect.get(value, "signature");
+  return (
+    typeof Reflect.get(value, "serverUrl") === "string" &&
+    typeof Reflect.get(value, "clientKey") === "string" &&
+    typeof user === "object" &&
+    user !== null &&
+    typeof Reflect.get(user, "key") === "string" &&
+    (signature === undefined || typeof signature === "string")
+  );
+}
 
 const client = createBrowserClient({
   url: config.serverUrl,

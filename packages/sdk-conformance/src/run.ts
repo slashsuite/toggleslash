@@ -1,5 +1,6 @@
 /** One whole run: every scenario, then every vector, then the signing checks, against one service. */
 import { type Outcome, loadScenarios, runScenario, type Scenario } from "./scenarios.ts";
+import { repeat } from "./repeat.ts";
 import { Service } from "./service.ts";
 import { runSigning, type SigningOutcome } from "./signing.ts";
 import { runVectors, type VectorOutcome } from "./vectors.ts";
@@ -37,16 +38,16 @@ async function runScenarios(
 ): Promise<Outcome[]> {
   const outcomes: Outcome[] = [];
   let next = 0;
-  const worker = async (): Promise<void> => {
-    while (next < scenarios.length) {
+  const worker = (): Promise<void> =>
+    repeat(async () => {
       const index = next++;
       const scenario = scenarios[index];
-      if (scenario === undefined) return;
+      if (scenario === undefined) return false;
       const outcome = await runScenario(scenario, index, service, capabilities);
       print(line(outcome));
       outcomes.push(outcome);
-    }
-  };
+      return true;
+    });
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   return outcomes;
 }

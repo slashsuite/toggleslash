@@ -55,22 +55,30 @@ function FlagCard({ flag, scope }: { flag: PastFlag; scope: Scope }) {
               Prerequisite: {p.flagKey} must serve variation {p.variation}
             </BulletItem>
           ))}
-          {config.targets.map((t, i) => (
-            // One variation can hold several targets (one per context kind), so the position is the key.
-            <BulletItem key={`target-${i}`}>
-              Targets
-              {t.contextKind === undefined || t.contextKind === "user" ? "" : ` (${t.contextKind})`}
-              : {t.contextKeys.join(", ") || "no contexts"} get{" "}
-              {variationLabel(t.variation, variations)}
-            </BulletItem>
-          ))}
-          {config.rules.map((rule, i) => (
+          {config.targets.map((t, i) => {
+            // Nothing stops two targets sharing a variation and a kind, so the position is the identity.
+            const id = `target-${i}`;
+            return (
+              <BulletItem key={id}>
+                Targets
+                {t.contextKind === undefined || t.contextKind === "user"
+                  ? ""
+                  : ` (${t.contextKind})`}
+                : {t.contextKeys.join(", ") || "no contexts"} get{" "}
+                {variationLabel(t.variation, variations)}
+              </BulletItem>
+            );
+          })}
+          {config.rules.map((rule, i) => {
             // A rule has no id; its position is its identity, and that is how the evaluator reads it.
-            <BulletItem key={`rule-${i}`} data-testid={`past-rule-${flag.key}-${i}`}>
-              Rule {i + 1}: {rule.clauses.map(describeClause).join(" and ") || "always"} →{" "}
-              {describeServe(rule.serve, variations)}
-            </BulletItem>
-          ))}
+            const id = `past-rule-${flag.key}-${i}`;
+            return (
+              <BulletItem key={id} data-testid={id}>
+                Rule {i + 1}: {rule.clauses.map(describeClause).join(" and ") || "always"} →{" "}
+                {describeServe(rule.serve, variations)}
+              </BulletItem>
+            );
+          })}
           <BulletItem>Otherwise: {describeServe(config.fallthrough, variations)}</BulletItem>
         </BulletList>
         <MetaList>

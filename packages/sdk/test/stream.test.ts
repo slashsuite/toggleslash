@@ -193,12 +193,17 @@ describe("a server that cannot be reached", () => {
   it("keeps the last ruleset when the server sends something that is not one", async () => {
     const client = h.start({ stream: false });
     await client.ready();
-    for (const body of ["<html>bad gateway</html>", "{}", "null", '{"flags":{}}']) {
-      h.server.version++;
-      h.server.rulesetBody = body;
-      await h.clock.advance(30_000);
-      expect(client.variation("checkout", user, false)).toBe(true);
-    }
+    // One body after another: each poll must find the last good ruleset still served.
+    await ["<html>bad gateway</html>", "{}", "null", '{"flags":{}}'].reduce<Promise<void>>(
+      (previous, body) =>
+        previous.then(async () => {
+          h.server.version++;
+          h.server.rulesetBody = body;
+          await h.clock.advance(30_000);
+          expect(client.variation("checkout", user, false)).toBe(true);
+        }),
+      Promise.resolve(),
+    );
     expect(h.errors).toHaveLength(4);
   });
 

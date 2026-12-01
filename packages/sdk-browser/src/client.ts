@@ -1,6 +1,7 @@
 import {
   type Clock,
   type Fetch,
+  repeat,
   systemClock,
   UsageReporter,
   withTimeout,
@@ -270,10 +271,11 @@ class Client implements BrowserClient {
 
   private async cycle(run: Run): Promise<void> {
     try {
-      do {
+      await repeat(async () => {
         run.again = false;
         await this.evaluate(run.generation);
-      } while (run.again && run.generation === this.generation && !this.lifetime.signal.aborted);
+        return run.again && run.generation === this.generation && !this.lifetime.signal.aborted;
+      });
     } finally {
       if (this.running === run) this.running = null;
     }
@@ -339,18 +341,24 @@ class Client implements BrowserClient {
   }
 
   /** Evaluates every `pollIntervalMs` while the signal is down. */
-  private async poll(intervalMs: number): Promise<void> {
-    while (!this.lifetime.signal.aborted) {
-      await this.clock.sleep(intervalMs, this.lifetime.signal);
-      if (!this.lifetime.signal.aborted && !this.signal.up) void this.refresh();
-    }
+  private poll(intervalMs: number): Promise<void> {
+    const { signal } = this.lifetime;
+    return repeat(async () => {
+      if (signal.aborted) return false;
+      await this.clock.sleep(intervalMs, signal);
+      if (!signal.aborted && !this.signal.up) void this.refresh();
+      return true;
+    });
   }
 
-  private async flushLoop(usage: UsageReporter): Promise<void> {
-    while (!this.lifetime.signal.aborted) {
-      await this.clock.sleep(FLUSH_INTERVAL_MS, this.lifetime.signal);
-      if (!this.lifetime.signal.aborted) await usage.flush();
-    }
+  private flushLoop(usage: UsageReporter): Promise<void> {
+    const { signal } = this.lifetime;
+    return repeat(async () => {
+      if (signal.aborted) return false;
+      await this.clock.sleep(FLUSH_INTERVAL_MS, signal);
+      if (!signal.aborted) await usage.flush();
+      return true;
+    });
   }
 }
 

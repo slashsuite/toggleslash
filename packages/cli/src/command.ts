@@ -18,7 +18,7 @@ export interface Context {
 
 export type Values = Record<string, string | boolean | (string | boolean)[] | undefined>;
 
-export interface Parsed {
+interface Parsed {
   values: Values;
   positionals: string[];
 }

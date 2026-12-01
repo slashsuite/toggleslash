@@ -48,7 +48,9 @@ async function watchViolations(page: Page): Promise<string[]> {
   await page.addInitScript(() => {
     document.addEventListener("securitypolicyviolation", (event) => {
       const report: unknown = Reflect.get(window, "reportViolation");
-      if (typeof report === "function") report(`${event.violatedDirective} ${event.blockedURI}`);
+      if (typeof report === "function") {
+        Reflect.apply(report, undefined, [`${event.violatedDirective} ${event.blockedURI}`]);
+      }
     });
   });
   return seen;
@@ -70,18 +72,21 @@ test.describe("signed out", () => {
   test("each response has its own nonce, and every inline script carries it", async ({
     request,
   }) => {
-    const nonces: string[] = [];
-    for (let i = 0; i < 2; i++) {
-      const answer = await request.get("/sign-in");
-      const nonce = /'nonce-([^']+)'/.exec(answer.headers()["content-security-policy"] ?? "")?.[1];
-      if (nonce === undefined) throw new Error("the policy has no nonce");
-      nonces.push(nonce);
-      const inline = [...(await answer.text()).matchAll(/<script(?![^>]*\bsrc=)([^>]*)>/g)];
-      expect(inline.length).toBeGreaterThan(0);
-      for (const [, attributes = ""] of inline) {
-        expect(attributes).toContain(`nonce="${nonce}"`);
-      }
-    }
+    const nonces = await Promise.all(
+      [1, 2].map(async () => {
+        const answer = await request.get("/sign-in");
+        const nonce = /'nonce-([^']+)'/.exec(
+          answer.headers()["content-security-policy"] ?? "",
+        )?.[1];
+        if (nonce === undefined) throw new Error("the policy has no nonce");
+        const inline = [...(await answer.text()).matchAll(/<script(?![^>]*\bsrc=)([^>]*)>/g)];
+        expect(inline.length).toBeGreaterThan(0);
+        for (const [, attributes = ""] of inline) {
+          expect(attributes).toContain(`nonce="${nonce}"`);
+        }
+        return nonce;
+      }),
+    );
     expect(new Set(nonces).size).toBe(2);
   });
 
@@ -113,8 +118,7 @@ test("a signed-in page, its client assets and a server function carry the header
 
   const functions = answers.filter((response) => response.url().includes("/_serverFn/"));
   expect(functions.length).toBeGreaterThan(0);
-  for (const response of functions) {
-    const headers = await response.allHeaders();
+  for (const headers of await Promise.all(functions.map((response) => response.allHeaders()))) {
     expect(headers["cache-control"]).toBe("no-store");
     expect(headers["x-content-type-options"]).toBe("nosniff");
   }
@@ -123,8 +127,7 @@ test("a signed-in page, its client assets and a server function carry the header
     new URL(response.url()).pathname.startsWith("/assets/"),
   );
   expect(assets.length).toBeGreaterThan(0);
-  for (const response of assets) {
-    const headers = await response.allHeaders();
+  for (const headers of await Promise.all(assets.map((response) => response.allHeaders()))) {
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["cache-control"]).not.toBe("no-store");

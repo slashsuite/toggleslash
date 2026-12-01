@@ -90,18 +90,22 @@ function RuleCard({
       <Stack>
         <Text tone="muted">If all of these clauses match:</Text>
         {clausesProblem !== undefined && <Text tone="danger">{clausesProblem.message}</Text>}
-        {rule.clauses.map((clause, j) => (
-          <ClauseRow
-            key={j}
-            id={`${id}-clause-${j}`}
-            clause={clause}
-            problems={problems}
-            path={`${path}.clauses[${j}]`}
-            disabled={disabled}
-            onChange={(c) => onChange({ ...rule, clauses: replaceAt(rule.clauses, j, c) })}
-            onRemove={() => onChange({ ...rule, clauses: removeAt(rule.clauses, j) })}
-          />
-        ))}
+        {rule.clauses.map((clause, j) => {
+          // A clause has no id of its own: its place in the rule is its identity, as for the DOM id.
+          const clauseId = `${id}-clause-${j}`;
+          return (
+            <ClauseRow
+              key={clauseId}
+              id={clauseId}
+              clause={clause}
+              problems={problems}
+              path={`${path}.clauses[${j}]`}
+              disabled={disabled}
+              onChange={(c) => onChange({ ...rule, clauses: replaceAt(rule.clauses, j, c) })}
+              onRemove={() => onChange({ ...rule, clauses: removeAt(rule.clauses, j) })}
+            />
+          );
+        })}
         <div>
           <Button
             variant="outline"
@@ -160,7 +164,8 @@ export function RulesSection({ draft, onDraft, problems, flag, disabled }: Secti
       )}
       {draft.rules.map((rule, i) => (
         <RuleCard
-          key={i}
+          // A rule has no id: its place is its identity, as it is for its DOM id and for the evaluator.
+          key={`rule-${String(i)}`}
           index={i}
           count={draft.rules.length}
           rule={rule}

@@ -5,6 +5,7 @@ import { list, record, show, str } from "./json.ts";
 import { statusShape } from "./checks.ts";
 import { bodyText, usageEvents } from "./requests.ts";
 import { FakeServer, type Recorded } from "./server.ts";
+import { repeat } from "./repeat.ts";
 import { REPO_ROOT, type Service } from "./service.ts";
 import { type RunState, sentinelFor } from "./state.ts";
 import { boolFlag, runStep } from "./steps.ts";
@@ -180,11 +181,14 @@ export async function runScenario(
   };
   let done = 0;
   try {
-    for (const [at, step] of scenario.steps.entries()) {
-      done = at;
+    // In order: each step acts on what the ones before it did.
+    await repeat(async () => {
+      const step = scenario.steps[done];
+      if (step === undefined) return false;
       await runStep(state, step);
-    }
-    done = scenario.steps.length;
+      done += 1;
+      return true;
+    });
     await finish(state);
     const problem = await privacyProblem(state);
     if (problem !== null) throw new Error(problem);

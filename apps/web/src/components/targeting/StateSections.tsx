@@ -60,16 +60,18 @@ export function TargetsSection({ draft, onDraft, problems, flag, disabled }: Sec
           (t) => t.variation === variation && t.contextKind === undefined,
         );
         const error = index < 0 ? undefined : under(problems, `targets[${index}]`)[0]?.message;
+        // A flag's variations are fixed while its targeting is edited, so the row's DOM id is its identity.
+        const id = `targets-${variation}`;
         return (
           <Field
-            key={variation}
+            key={id}
             label={`Serve ${VARIATION_LABEL(v, variation)}`}
-            htmlFor={`targets-${variation}`}
+            htmlFor={id}
             error={error}
           >
             <Textarea
-              id={`targets-${variation}`}
-              data-testid={`targets-${variation}`}
+              id={id}
+              data-testid={id}
               disabled={disabled}
               rows={3}
               value={index < 0 ? "" : (draft.targets[index]?.keys ?? "")}
@@ -135,7 +137,7 @@ function OtherKindTargets({ draft, onDraft, problems, flag, disabled }: SectionP
         const change = (next: Partial<TargetDraft>) =>
           onDraft({ ...draft, targets: replaceAt(draft.targets, index, { ...target, ...next }) });
         return (
-          <Stack key={index} gap="xs">
+          <Stack key={id} gap="xs">
             <Cluster gap="xs" align="start">
               <Field label="Serve" htmlFor={`${id}-variation`}>
                 <Select

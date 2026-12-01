@@ -22,7 +22,25 @@ export const signedInState = (): string =>
 export function stackInfo(): StackInfo {
   const raw = process.env[STACK_ENV];
   if (raw === undefined) throw new Error("the stack was not started (stack/setup.ts)");
-  return JSON.parse(raw);
+  const info: unknown = JSON.parse(raw);
+  if (!isStackInfo(info)) throw new Error(`${STACK_ENV} does not hold the stack's details`);
+  return info;
+}
+
+const STACK_FIELDS = [
+  "serverUrl",
+  "dashboardUrl",
+  "exampleUrl",
+  "adminToken",
+  "operatorPassword",
+] as const;
+
+function isStackInfo(value: unknown): value is StackInfo {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    STACK_FIELDS.every((field) => typeof Reflect.get(value, field) === "string")
+  );
 }
 export const SKIP_ENV = "TOGGLESLASH_STACK_SKIP";
 

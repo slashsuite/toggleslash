@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { list, partialMismatch, type Rec, record, show, str, toJson } from "./json.ts";
 import { FakeServer } from "./server.ts";
+import { repeat } from "./repeat.ts";
 import { REPO_ROOT, type Service } from "./service.ts";
 
 const DIR = join(REPO_ROOT, "fixtures/evaluation");
@@ -85,7 +86,11 @@ async function runGroup(
   const failures: string[] = [];
   try {
     await service.client(id, "ready", "POST");
-    for (const vector of group) {
+    // One request at a time: a test service need not take two commands for one client at once.
+    let at = 0;
+    await repeat(async () => {
+      const vector = group[at++];
+      if (vector === undefined) return false;
       const body = {
         flagKey: vector.flagKey,
         context: vector.context,
@@ -100,7 +105,8 @@ async function runGroup(
       };
       const problem = partialMismatch(actual, vector.expected);
       if (problem !== null) failures.push(`${vector.name}: ${problem} (answer: ${show(actual)})`);
-    }
+      return true;
+    });
   } finally {
     await service.client(id, "close", "POST");
   }
@@ -118,14 +124,15 @@ export async function runVectors(service: Service, only?: string): Promise<Vecto
   server.start();
   const failures: string[] = [];
   let next = 0;
-  const worker = async (): Promise<void> => {
-    while (next < groups.length) {
+  const worker = (): Promise<void> =>
+    repeat(async () => {
+      if (next >= groups.length) return false;
       const index = next++;
       failures.push(
         ...(await runGroup(service, server, `tgl_server_vectors_${index}`, groups[index] ?? [])),
       );
-    }
-  };
+      return true;
+    });
   try {
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   } finally {

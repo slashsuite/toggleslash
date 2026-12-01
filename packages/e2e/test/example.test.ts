@@ -25,6 +25,19 @@ interface State {
   status: { etag: string | null; stream: string; lastError: string | null };
 }
 
+function isState(value: unknown): value is State {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "user" in value &&
+    "flags" in value &&
+    Array.isArray(value.flags) &&
+    "status" in value &&
+    typeof value.status === "object" &&
+    value.status !== null
+  );
+}
+
 const valueOf = (s: State, flag: string): unknown => s.flags.find((f) => f.key === flag)?.value;
 
 describe.skipIf(skip)("the example app, the seed and the real server", () => {
@@ -39,7 +52,9 @@ describe.skipIf(skip)("the example app, the seed and the real server", () => {
   async function state(user: string): Promise<State> {
     const response = await fetch(`${appUrl()}/state?user=${user}`);
     expect(response.status).toBe(200);
-    const body: State = JSON.parse(await response.text());
+    const text = await response.text();
+    const body: unknown = JSON.parse(text);
+    if (!isState(body)) throw new Error(`not a /state answer: ${text}`);
     return body;
   }
   const runtimeEtag = async (): Promise<string> =>

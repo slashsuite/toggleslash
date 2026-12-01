@@ -45,22 +45,28 @@ describe("server and network failures", () => {
   });
 
   it("exits 1 for a 500, a 503 with no body and a 302", async () => {
-    for (const reply of [
-      apiError(500, "internal", "boom"),
-      new Response("", { status: 503 }),
-      new Response(null, { status: 302, headers: { location: "https://elsewhere.test/" } }),
-    ]) {
-      const server = fakeServer({ [`GET ${P}`]: reply });
-      const result = await cli(args, { fetch: server.fetch, env: CONNECTED });
+    const results = await Promise.all(
+      [
+        apiError(500, "internal", "boom"),
+        new Response("", { status: 503 }),
+        new Response(null, { status: 302, headers: { location: "https://elsewhere.test/" } }),
+      ].map((reply) =>
+        cli(args, { fetch: fakeServer({ [`GET ${P}`]: reply }).fetch, env: CONNECTED }),
+      ),
+    );
+    for (const result of results) {
       expect(result.code).toBe(1);
       expect(result.stderr).toMatch(/^toggleslash: the server answered (500|503|302)/);
     }
   });
 
   it("exits 1 for a 200 whose body is not JSON, or not the expected shape", async () => {
-    for (const reply of [new Response("<html>", { status: 200 }), json(200, { not: "a list" })]) {
-      const server = fakeServer({ [`GET ${P}`]: reply });
-      const result = await cli(args, { fetch: server.fetch, env: CONNECTED });
+    const results = await Promise.all(
+      [new Response("<html>", { status: 200 }), json(200, { not: "a list" })].map((reply) =>
+        cli(args, { fetch: fakeServer({ [`GET ${P}`]: reply }).fetch, env: CONNECTED }),
+      ),
+    );
+    for (const result of results) {
       expect(result.code).toBe(1);
       expect(result.stdout).toBe("");
     }

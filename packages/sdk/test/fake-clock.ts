@@ -1,8 +1,14 @@
 import type { Clock } from "../src/index.ts";
+import { repeat } from "../src/repeat.ts";
 
 /** Lets every pending promise run: the fake server answers in microtasks, so a few turns settle it. */
-export async function settle(): Promise<void> {
-  for (let turn = 0; turn < 20; turn++) await new Promise<void>((resolve) => setImmediate(resolve));
+export function settle(): Promise<void> {
+  let turns = 20;
+  return repeat(async () => {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    turns -= 1;
+    return turns > 0;
+  });
 }
 
 interface Sleeper {
@@ -45,15 +51,16 @@ export class FakeClock implements Clock {
   async advance(ms: number): Promise<void> {
     const target = this.time + ms;
     await settle();
-    for (;;) {
+    await repeat(async () => {
       const due = this.sleepers.filter((sleeper) => sleeper.at <= target);
       const next = due.toSorted((a, b) => a.at - b.at)[0];
-      if (!next) break;
+      if (!next) return false;
       this.sleepers = this.sleepers.filter((sleeper) => sleeper !== next);
       this.time = Math.max(this.time, next.at);
       next.wake();
       await settle();
-    }
+      return true;
+    });
     this.time = target;
     await settle();
   }

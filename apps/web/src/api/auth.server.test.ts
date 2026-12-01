@@ -46,11 +46,12 @@ describe("the session cookie", () => {
 
   test("changing any character of it is refused", async () => {
     const value = await signSession(SECRET, NOW);
-    for (let i = 0; i < value.length; i += 1) {
-      const swapped = value[i] === "0" ? "1" : "0";
-      const tampered = `${value.slice(0, i)}${swapped}${value.slice(i + 1)}`;
-      expect(await verifySession(SECRET, tampered, NOW)).toBe(false);
-    }
+    const tampered = Array.from(value, (character, i) => {
+      const swapped = character === "0" ? "1" : "0";
+      return `${value.slice(0, i)}${swapped}${value.slice(i + 1)}`;
+    });
+    const verdicts = await Promise.all(tampered.map((each) => verifySession(SECRET, each, NOW)));
+    expect(verdicts).toEqual(tampered.map(() => false));
   });
 
   test.each([
@@ -83,9 +84,9 @@ describe("the session cookie", () => {
 describe("the password check", () => {
   test("accepts the password and nothing else", async () => {
     expect(await passwordMatches(secrets, PASSWORD)).toBe(true);
-    for (const wrong of ["", "correct horse", `${PASSWORD} `, PASSWORD.toUpperCase()]) {
-      expect(await passwordMatches(secrets, wrong)).toBe(false);
-    }
+    const wrong = ["", "correct horse", `${PASSWORD} `, PASSWORD.toUpperCase()];
+    const verdicts = await Promise.all(wrong.map((each) => passwordMatches(secrets, each)));
+    expect(verdicts).toEqual(wrong.map(() => false));
   });
 });
 
