@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { findDotnetSdk } from "./dotnet.ts";
+import { findDotnetSdk, projectIds, withoutDotnetProjects } from "./dotnet.ts";
 
 const root = mkdtempSync(join(tmpdir(), "dotnet-test-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -33,5 +33,37 @@ describe("findDotnetSdk", () => {
   test("returns null when none runs", () => {
     expect(findDotnetSdk([empty, broken].join(delimiter))).toBeNull();
     expect(findDotnetSdk("")).toBeNull();
+  });
+});
+
+describe("withoutDotnetProjects", () => {
+  const query = JSON.stringify({
+    tasks: {
+      server: { test: { target: "server:test", deps: [] } },
+      engine: { test: { target: "engine:test", deps: [] } },
+      cli: { lint: { target: "cli:lint", deps: [{ target: "engine:test" }] } },
+    },
+  });
+
+  test("drops the listed projects' tasks and leaves the others as they were", () => {
+    expect(JSON.parse(withoutDotnetProjects(query, ["server"]))).toEqual({
+      tasks: {
+        engine: { test: { target: "engine:test", deps: [] } },
+        cli: { lint: { target: "cli:lint", deps: [{ target: "engine:test" }] } },
+      },
+    });
+  });
+
+  test("an empty id list changes nothing", () => {
+    expect(JSON.parse(withoutDotnetProjects(query, []))).toEqual(JSON.parse(query));
+  });
+});
+
+describe("projectIds", () => {
+  test("reads each project's id", () => {
+    expect(projectIds(JSON.stringify({ projects: [{ id: "server", tags: ["dotnet"] }] }))).toEqual([
+      "server",
+    ]);
+    expect(projectIds(JSON.stringify({ projects: [] }))).toEqual([]);
   });
 });

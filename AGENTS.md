@@ -81,7 +81,10 @@ projects race on the same `obj/` and `bin/` files, and in a fresh worktree one o
   fetches NuGet packages, so it needs the network once.
 - **Without one**: the wrapper prints a `!!` banner to stderr before and after the run, saying
   `apps/server` is NOT in the run, so a green there does not cover the server, and adds
-  `--query "tag!=dotnet"` to `moon run`, which leaves the `dotnet`-tagged project out; the TS projects
+  `--query "tag!=dotnet"` to `moon run`, which leaves the `dotnet`-tagged project out. It also removes
+  that project's tasks from the JSON `moon query tasks` prints (the ids come from
+  `moon query projects --tags dotnet`), because a caller such as `taskslash moon` lists the targets and
+  runs each one explicitly, and moon ignores `--query` for an explicit target; the TS projects
   run as before. In CI (`CI` set) a missing SDK fails instead. Setting `TOGGLESLASH_DOTNET_DISABLE`
   yourself skips the check and the banner and leaves the server out.
 

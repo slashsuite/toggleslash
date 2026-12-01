@@ -37,6 +37,33 @@ export function findDotnetSdk(searchPath = process.env.PATH ?? ""): DotnetSdk | 
   return null;
 }
 
+/**
+ * `moon query tasks` output (`{"tasks": {<project>: {<task>: ...}}}`) with the projects in
+ * `dotnetIds` removed, so a caller that runs every listed target explicitly (moon ignores
+ * `--query` for an explicit target) never runs one of theirs. Everything else is left as it was.
+ */
+export function withoutDotnetProjects(queryJson: string, dotnetIds: readonly string[]): string {
+  const parsed: unknown = JSON.parse(queryJson);
+  if (isRecord(parsed) && isRecord(parsed.tasks)) {
+    const tasks = parsed.tasks;
+    for (const id of dotnetIds) delete tasks[id];
+  }
+  return JSON.stringify(parsed, null, 2);
+}
+
+/** The project ids in `moon query projects` output (`{"projects": [{"id": ...}, ...]}`). */
+export function projectIds(projectsJson: string): string[] {
+  const parsed: unknown = JSON.parse(projectsJson);
+  if (!isRecord(parsed) || !Array.isArray(parsed.projects)) return [];
+  return parsed.projects.flatMap((p: unknown) =>
+    isRecord(p) && typeof p.id === "string" ? [p.id] : [],
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /** The path of the first `dotnet` on PATH that runs here, or null (see `findDotnetSdk`). */
 export function findDotnet(): string | null {
   return findDotnetSdk()?.path ?? null;

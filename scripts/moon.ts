@@ -5,7 +5,9 @@
  *
  * A contributor who only touches the TS projects must still be able to run the gate, so with no
  * working `dotnet` the run is limited to the projects not tagged `dotnet` (`--query "tag!=dotnet"`,
- * added to `moon run`); with one, the gate runs the server's tests too. `TOGGLESLASH_DOTNET_DISABLE`
+ * added to `moon run`, and removed from the JSON `moon query tasks` prints, because a caller that
+ * lists the targets and then runs each one explicitly, such as `taskslash moon`, would otherwise run
+ * them: moon ignores `--query` for an explicit target); with one, the gate runs the server's tests too. `TOGGLESLASH_DOTNET_DISABLE`
  * set to any value skips the banner and leaves the server out, quietly.
  *
  * Which `dotnet` a task runs is decided here, not left to PATH. moon puts only its own and proto's
@@ -19,7 +21,7 @@
  * `TOGGLESLASH_DOTNET_DISABLE` is set, which leaves out only the `server` project.
  */
 import { delimiter, dirname, join } from "node:path";
-import { findDotnetSdk, REPO_ROOT } from "./dotnet.ts";
+import { findDotnetSdk, projectIds, REPO_ROOT, withoutDotnetProjects } from "./dotnet.ts";
 
 const args = process.argv.slice(2);
 const env: Record<string, string | undefined> = { ...process.env };
@@ -60,13 +62,33 @@ if (dotnet === null && args[0] === "run") {
   args.splice(passthrough === -1 ? args.length : passthrough, 0, "--query", "tag!=dotnet");
 }
 
+const moonBin = [process.execPath, join(REPO_ROOT, "node_modules/.bin/moon")];
+const filterQuery = dotnet === null && args[0] === "query" && args[1] === "tasks";
+
 // Printed before moon starts and again after it ends, so the last line on screen is not moon's success.
 if (banner !== null) process.stderr.write(banner);
-const moon = Bun.spawnSync([process.execPath, join(REPO_ROOT, "node_modules/.bin/moon"), ...args], {
+const moon = Bun.spawnSync([...moonBin, ...args], {
   env,
   stdin: "inherit",
-  stdout: "inherit",
+  stdout: filterQuery ? "pipe" : "inherit",
   stderr: "inherit",
 });
+if (filterQuery) {
+  const out = moon.stdout?.toString() ?? "";
+  if (moon.exitCode !== 0) {
+    await Bun.write(Bun.stdout, out);
+  } else {
+    // The ids moon reports for the tagged projects, so a rename or a second one needs no change here.
+    const tagged = Bun.spawnSync([...moonBin, "query", "projects", "--tags", "dotnet"], {
+      env,
+      stdout: "pipe",
+      stderr: "inherit",
+    });
+    if (tagged.exitCode !== 0) process.exit(tagged.exitCode ?? 1);
+    const ids = projectIds(tagged.stdout.toString());
+    // Awaited: `process.exit` below would cut a large write to a pipe short.
+    await Bun.write(Bun.stdout, `${withoutDotnetProjects(out, ids)}\n`);
+  }
+}
 if (banner !== null) process.stderr.write(banner);
 process.exit(moon.exitCode ?? 1);
