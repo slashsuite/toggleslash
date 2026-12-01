@@ -21,25 +21,25 @@
     "@hackcove/ui-react": "^0.11.2",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-router": "1.170.46",
-    "@tanstack/react-start": "1.169.5",
+    "@tanstack/react-start": "1.169.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwindcss": "^4.1.18",
-    "wrangler": "^4.160.0"
+    "wrangler": "^4.169.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.68.0",
+    "@cloudflare/vite-plugin": "^1.70.2",
     "@playwright/test": "catalog:",
     "@tanstack/router-cli": "^1.168.0",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.10",
-    "@types/node": "^26.6.5",
-    "@types/react": "^19.2.0",
+    "@testing-library/user-event": "14.6.13",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.3.0",
     "happy-dom": "21.0.4",
-    "vite": "^8.3.7",
+    "vite": "^8.4.0",
     "vitest": "catalog:"
   }
 }

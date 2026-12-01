@@ -44,7 +44,10 @@ const flagIn = (answer: unknown): Record<string, unknown> => {
 /** Runs `step` on each item, one after the other, in order. */
 const inOrder = <T>(items: readonly T[], step: (item: T) => Promise<unknown>): Promise<void> =>
   items.reduce<Promise<void>>(
-    (previous, item) => previous.then(async () => void (await step(item))),
+    (previous, item) =>
+      previous.then(async () => {
+        await step(item);
+      }),
     Promise.resolve(),
   );
 

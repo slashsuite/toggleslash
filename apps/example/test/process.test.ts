@@ -63,7 +63,10 @@ afterEach(async () => {
     .splice(0)
     .toReversed()
     .reduce<Promise<void>>(
-      (previous, cleanup) => previous.then(async () => void (await cleanup())),
+      (previous, cleanup) =>
+        previous.then(async () => {
+          await cleanup();
+        }),
       Promise.resolve(),
     );
 });

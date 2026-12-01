@@ -107,7 +107,8 @@ export default defineConfig({
         {
           // The same build with neither secret set, but with the API and its token: if anything fell open,
           // this is where it would show flags. Playwright starts servers in order, so the build is done.
-          command: `vite preview --port ${UNCONFIGURED_PORT} --strictPort`,
+          // vite 8.4 refuses a second preview of the same project; this one is meant, so it skips that lock.
+          command: `vite preview --port ${UNCONFIGURED_PORT} --strictPort --bypass-lock`,
           env: {
             ...WORKER_ENV,
             TOGGLESLASH_OPERATOR_PASSWORD: "",
