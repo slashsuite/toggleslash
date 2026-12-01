@@ -58,11 +58,21 @@ type Options struct {
 	Hooks Hooks
 	// OnError is told about every failure the SDK absorbs. Nil ignores them.
 	OnError func(error)
+	// Overrides reads TGL_FLAG_ variables once, in New (docs/sdk-contract.md
+	// section 15). Nil means on; false reads nothing.
+	Overrides *bool
+	// Env is the variables to read overrides from, in place of the process
+	// environment. Nil means the process environment.
+	Env map[string]string
+	// OnWarning receives the one line naming the overrides set, never a
+	// value. Nil writes it to stderr. A panic in it is ignored.
+	OnWarning func(string)
 
 	// The rest are test seams (PROMPT.md, "Phase 3: client": an HTTP client,
 	// a clock, a jitter source, a shorter watchdog, an evaluator that
 	// raises). They are unexported because only this package's tests set
-	// them, and nothing in the SDK reads the environment or a global.
+	// them. Nothing in the SDK reads a global, and only Overrides reads the
+	// environment.
 
 	httpClient *http.Client
 	clock      clock

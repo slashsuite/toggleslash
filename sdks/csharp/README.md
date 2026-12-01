@@ -43,6 +43,10 @@ For an environment with secure mode on, sign each user's context on your server 
 signature to the page with the context. It needs no client, and unlike the rest of the SDK it throws an
 `ArgumentException` for a key that is not P-256 or a context that is not valid.
 
+A `TGL_FLAG_<NAME>` environment variable, read once in `Create`, pins that flag's value in this process
+([environment overrides](../../docs/sdk.md#in-the-other-server-sdks)); `ClientOptions.Overrides`, `Env` and
+`OnWarning` control it.
+
 A context is a dictionary with string keys and a `key` entry, with strings, booleans, every .NET number type and
 nested lists and dictionaries as attribute values. A value the SDK cannot send as JSON
 gives the fallback with `INVALID_CONTEXT`.

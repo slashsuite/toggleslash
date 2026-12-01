@@ -78,8 +78,12 @@ class SourceSearches(unittest.TestCase):
                     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                         self.assertNotIn(node.func.id, {"print", "breakpoint", "input"})
                     if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                        # Contract 15: the overrides warning defaults to one line on stderr, and nothing else.
+                        streams = (
+                            {"stdout"} if path.name == "_overrides.py" else {"stdout", "stderr"}
+                        )
                         self.assertFalse(
-                            node.value.id == "sys" and node.attr in {"stdout", "stderr"},
+                            node.value.id == "sys" and node.attr in streams,
                             f"{path.name}:{node.lineno} writes to a standard stream",
                         )
 
@@ -104,7 +108,16 @@ class SourceSearches(unittest.TestCase):
                             self.assertIn(name.lower(), allowed)
 
     def test_nothing_names_the_user_or_the_machine(self) -> None:
-        everything = "\n".join(path.read_text(encoding="utf-8") for path in FILES).lower()
+        # Contract 15 reads the process environment for overrides, in _overrides.py only.
+        everything = "\n".join(
+            (
+                text.replace("os.environ if env is None", "")
+                if path.name == "_overrides.py"
+                else text
+            )
+            for path in FILES
+            for text in [path.read_text(encoding="utf-8")]
+        ).lower()
         for needle in (
             "user-agent",
             "gethostname",

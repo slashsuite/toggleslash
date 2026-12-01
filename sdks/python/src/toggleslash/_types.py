@@ -10,13 +10,14 @@ from typing import Any
 
 
 class ReasonKind(StrEnum):
-    """Why a flag evaluated the way it did (docs/evaluation.md)."""
+    """Why a flag evaluated the way it did (docs/evaluation.md); `OVERRIDE` is the SDK's own (contract 15)."""
 
     OFF = "OFF"
     PREREQUISITE_FAILED = "PREREQUISITE_FAILED"
     TARGET_MATCH = "TARGET_MATCH"
     RULE_MATCH = "RULE_MATCH"
     FALLTHROUGH = "FALLTHROUGH"
+    OVERRIDE = "OVERRIDE"
     ERROR = "ERROR"
 
 

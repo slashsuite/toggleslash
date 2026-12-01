@@ -1,6 +1,6 @@
 # ToggleSlash facts
 
-Checked against main at d43ad0c on 2026-12-01.
+Checked against main at 8e1fa73 on 2026-12-01.
 
 ## What it is
 ToggleSlash is a feature flag service you run yourself: it decides which users see which version of a feature, and you change those decisions from a command line or a web dashboard while the application runs. It is early (alpha), and its npm packages are at version 0.2.0.
@@ -31,11 +31,11 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `dashboard`: a web dashboard lists, searches, creates, toggles and archives flags, edits targeting, shows each flag's history and usage, and has pages for environments, SDK keys, segments, the audit trail and the flags as they were under a past ruleset hash.
 - `dashboard-sign-in`: the dashboard has one operator sign-in, a password and a signed session cookie; there are no user accounts or roles.
 - `typescript-server-sdk`: the TypeScript server SDK keeps a copy of an environment's ruleset current and evaluates flags in the application's own process.
-- `sdk-env-overrides`: the TypeScript server SDK lets a `TGL_FLAG_<KEY>` environment variable pin a flag to a value in that process, read once when the client is made, and the `toggleslash flags variations` command prints the variable for each of a flag's variations.
+- `sdk-env-overrides`: every server SDK (TypeScript, and Python, Go, Java, C# and Ruby in `sdks/`) lets a `TGL_FLAG_<KEY>` environment variable pin a flag to a value in that process, read once when the client is made, and the `toggleslash flags variations` command prints the variable for each of a flag's variations.
 - `browser-sdk`: the browser SDK asks the server to evaluate flags for one context, caches the answer and updates it when flags change.
 - `openfeature-provider`: an OpenFeature provider for server-side TypeScript wraps the TypeScript server SDK.
 - `opentelemetry-tracing`: an SDK hook adds each flag evaluation and the ruleset hash to the active OpenTelemetry trace.
-- `other-server-sdks`: server SDKs for Python, Go, Java, C# and Ruby evaluate flags locally and pass the shared conformance tests (the environment override scenarios apart, which only the TypeScript SDK runs); none is published, so they are used from a checkout of this repository.
+- `other-server-sdks`: server SDKs for Python, Go, Java, C# and Ruby evaluate flags locally and pass the shared conformance tests, the environment override scenarios included; none is published, so they are used from a checkout of this repository.
 - `example-app`: an example shop checkout uses the server and browser SDKs, and `bun run stack` starts it with the server, seeded flags and the dashboard on one machine.
 
 ## Planned

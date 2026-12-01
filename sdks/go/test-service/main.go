@@ -172,7 +172,7 @@ func recover500(next http.Handler) http.Handler {
 func root(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, jsonval.Object{
 		"name":         jsonval.String("toggleslash-sdk (Go)"),
-		"capabilities": jsonval.Array{jsonval.String("integer-accessor"), jsonval.String("sign-context")},
+		"capabilities": jsonval.Array{jsonval.String("integer-accessor"), jsonval.String("sign-context"), jsonval.String("env-override")},
 	})
 }
 
@@ -239,6 +239,21 @@ func newEntry(body jsonval.Object) (*entry, error) {
 		follow := bool(stream)
 		opts.Stream = &follow
 	}
+	if overrides, ok := body["overrides"].(jsonval.Bool); ok {
+		read := bool(overrides)
+		opts.Overrides = &read
+	}
+	// The harness's env replaces the process environment, so a variable on the
+	// machine never leaks in, and the warning is the harness's to ignore.
+	opts.Env = map[string]string{}
+	if env, ok := body["env"].(jsonval.Object); ok {
+		for name, value := range env {
+			if text, ok := value.(jsonval.String); ok {
+				opts.Env[name] = string(text)
+			}
+		}
+	}
+	opts.OnWarning = func(string) {}
 	if interval, ok := milliseconds(body["pollIntervalMs"]); ok {
 		opts.PollInterval = interval
 	}

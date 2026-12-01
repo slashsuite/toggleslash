@@ -1226,9 +1226,19 @@
           "test:packages/sdk/test/overrides.test.ts",
           "path:fixtures/sdk/env-override.json",
           "doc:docs/sdk-contract.md",
-          "cli:flags variations"
+          "cli:flags variations",
+          "path:sdks/python/src/toggleslash/_overrides.py",
+          "test:sdks/python/tests/test_overrides.py",
+          "path:sdks/ruby/lib/toggleslash/overrides.rb",
+          "test:sdks/ruby/test/overrides_test.rb",
+          "path:sdks/go/overrides.go",
+          "test:sdks/go/overrides_test.go",
+          "path:sdks/java/src/main/java/com/github/madangryscientist/toggleslash/sdks/java/Overrides.java",
+          "test:sdks/java/src/test/java/com/github/madangryscientist/toggleslash/sdks/java/OverridesTest.java",
+          "path:sdks/csharp/src/ToggleSlash.Sdk/Overrides.cs",
+          "test:sdks/csharp/tests/ToggleSlash.Sdk.Tests/OverridesTests.cs"
         ],
-        "note": "The TypeScript server SDK reads TGL_FLAG_<KEY> variables at construction; the other server SDKs do not yet."
+        "note": "Every server SDK (TypeScript, Python, Ruby, Go, Java and C#) reads TGL_FLAG_<KEY> variables at construction and passes the env-override conformance scenarios."
       },
       "competitors": {
         "launchdarkly": "yes",

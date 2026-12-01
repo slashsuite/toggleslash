@@ -13,5 +13,7 @@ public enum ReasonKind {
   /** No target or rule matched. */
   FALLTHROUGH,
   /** The evaluation failed; see {@link ErrorCode}. */
-  ERROR
+  ERROR,
+  /** A {@code TGL_FLAG_} environment variable set the value (contract 15). */
+  OVERRIDE
 }

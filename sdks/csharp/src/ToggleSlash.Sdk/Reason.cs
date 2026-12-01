@@ -20,6 +20,9 @@ public enum ReasonKind
 
     /// <summary>The evaluation could not finish; see <see cref="ErrorCode"/>.</summary>
     ERROR,
+
+    /// <summary>A <c>TGL_FLAG_&lt;NAME&gt;</c> environment variable set the value (contract section 15).</summary>
+    OVERRIDE,
 }
 
 /// <summary>The code of a <see cref="ReasonKind.ERROR"/> reason. The member names are the wire names.</summary>

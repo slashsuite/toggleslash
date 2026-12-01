@@ -58,6 +58,10 @@ type Client struct {
 	usageMu sync.Mutex
 	usage   map[usageKey]int64
 
+	// overrides are the TGL_FLAG_ values read once in New, by variable name;
+	// nil when there are none. Never written after New.
+	overrides map[string]jsonval.Value
+
 	queueMu     sync.Mutex
 	queueCond   *sync.Cond
 	queue       []error
@@ -553,7 +557,11 @@ func (c *Client) after(e evaluation, flagKey string, context Context, fallback j
 		// The event is the hook's to keep: a copy keeps a mutation from
 		// changing the ruleset, as the JSON accessor's copy does.
 		value = jsonval.Clone(e.value)
-		c.record(flagKey, *e.index)
+		// An override with no equal variation is served but not counted
+		// (contract 15).
+		if e.index != nil {
+			c.record(flagKey, *e.index)
+		}
 	}
 	if value == nil {
 		value = jsonval.Null{}
@@ -607,6 +615,11 @@ type evaluation struct {
 // evaluator raises as EVALUATION_FAILED.
 func (c *Client) evaluateFlag(flagKey string, context Context, accept func(jsonval.Value) bool) (result evaluation) {
 	snap := c.loaded.Load()
+	if len(c.overrides) > 0 {
+		if value, ok := c.overrides[overrideName(flagKey)]; ok {
+			return overridden(snap, flagKey, value, accept)
+		}
+	}
 	if snap == nil {
 		return evaluation{reason: Reason{Kind: ReasonError, Code: CodeNotReady}}
 	}
@@ -647,6 +660,27 @@ func (c *Client) evaluateFlag(flagKey string, context Context, accept func(jsonv
 		etag:        snap.etag,
 		flagVersion: result.flagVersion,
 	}
+}
+
+// overridden answers a flag a TGL_FLAG_ variable sets, before any ruleset
+// (contract 15): reason OVERRIDE, the index of the first equal variation of the
+// held flag or none, and the held ETag and flag version for the hook.
+func overridden(snap *snapshot, flagKey string, value jsonval.Value, accept func(jsonval.Value) bool) evaluation {
+	e := evaluation{reason: Reason{Kind: ReasonOverride}}
+	if snap != nil {
+		e.etag = snap.etag
+		e.flagVersion = snap.ruleset.FlagVersion(flagKey)
+	}
+	if !accept(value) {
+		e.reason = Reason{Kind: ReasonError, Code: CodeTypeMismatch}
+		return e
+	}
+	if snap != nil {
+		e.index = snap.ruleset.IndexOf(flagKey, value)
+	}
+	e.value = value
+	e.served = true
+	return e
 }
 
 // runEvaluator calls the evaluator and turns a panic into a reported error.

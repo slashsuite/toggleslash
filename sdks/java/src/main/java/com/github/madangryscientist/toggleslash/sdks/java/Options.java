@@ -1,6 +1,9 @@
 package com.github.madangryscientist.toggleslash.sdks.java;
 
 import java.time.Duration;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /** The options of {@link Client#create(Options)}; build one with {@link #builder()}. */
@@ -13,6 +16,9 @@ public final class Options {
   private final Duration requestTimeout;
   private final Hook afterEvaluation;
   private final Consumer<Throwable> onError;
+  private final Boolean overrides;
+  private final Map<String, String> env;
+  private final Consumer<String> onWarning;
 
   private Options(Builder b) {
     this.url = b.url;
@@ -23,6 +29,9 @@ public final class Options {
     this.requestTimeout = b.requestTimeout;
     this.afterEvaluation = b.afterEvaluation;
     this.onError = b.onError;
+    this.overrides = b.overrides;
+    this.env = b.env == null ? null : Collections.unmodifiableMap(new HashMap<>(b.env));
+    this.onWarning = b.onWarning;
   }
 
   /**
@@ -106,6 +115,33 @@ public final class Options {
     return onError;
   }
 
+  /**
+   * Whether {@code TGL_FLAG_} variables are read (contract 15).
+   *
+   * @return true or false when set, null when not given (which means on)
+   */
+  public Boolean overrides() {
+    return overrides;
+  }
+
+  /**
+   * The variables overrides are read from, in place of the process environment.
+   *
+   * @return the variables, or null for the process environment
+   */
+  public Map<String, String> env() {
+    return env;
+  }
+
+  /**
+   * The callback that receives the one line naming the overrides set.
+   *
+   * @return the callback, or null (one line on standard error)
+   */
+  public Consumer<String> onWarning() {
+    return onWarning;
+  }
+
   /** Builds {@link Options}. Nothing is checked here: a bad value is an error at run time. */
   public static final class Builder {
     private String url;
@@ -116,6 +152,9 @@ public final class Options {
     private Duration requestTimeout;
     private Hook afterEvaluation;
     private Consumer<Throwable> onError;
+    private Boolean overrides;
+    private Map<String, String> env;
+    private Consumer<String> onWarning;
 
     private Builder() {}
 
@@ -206,6 +245,42 @@ public final class Options {
      */
     public Builder onError(Consumer<Throwable> value) {
       this.onError = value;
+      return this;
+    }
+
+    /**
+     * Turns environment overrides on (the default) or off. Off, no {@code TGL_FLAG_} variable is
+     * read.
+     *
+     * @param value whether to read overrides
+     * @return this builder
+     */
+    public Builder overrides(boolean value) {
+      this.overrides = value;
+      return this;
+    }
+
+    /**
+     * Sets the variables overrides are read from, in place of the process environment. Null, the
+     * default, reads the process environment. The map is copied and may hold no null key or value.
+     *
+     * @param value the variables, by name
+     * @return this builder
+     */
+    public Builder env(Map<String, String> value) {
+      this.env = value;
+      return this;
+    }
+
+    /**
+     * Sets the callback that receives the one line naming the overrides set, never a value
+     * (default: that line on standard error). Whatever it throws is ignored.
+     *
+     * @param value the callback
+     * @return this builder
+     */
+    public Builder onWarning(Consumer<String> value) {
+      this.onWarning = value;
       return this;
     }
 

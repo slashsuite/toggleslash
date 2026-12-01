@@ -18,6 +18,9 @@ All notable changes to the six ToggleSlash npm packages are listed here. They sh
   replaces `process.env`, and `onWarning` gets one line naming the overridden flags, never their values (stderr by
   default). The OpenFeature provider maps the reason to `OVERRIDE` and the OpenTelemetry hook to `override`. See
   `docs/sdk-contract.md`, section 15.
+- The same environment overrides in the Python, Ruby, Go, Java and C# server SDKs in `sdks/`, which are not npm
+  packages and are used from a checkout: each reads `TGL_FLAG_<NAME>` once when the client is made, with its own
+  spelling of `overrides`, `env` and `onWarning` (see `docs/sdk.md`).
 - `toggleslash flags variations <flag> --project <project>` prints each variation of a flag with the
   `TGL_FLAG_<NAME>=<json>` line that pins it.
 

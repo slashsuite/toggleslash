@@ -10,6 +10,7 @@ import com.github.madangryscientist.toggleslash.sdks.java.internal.SdkThread;
 import com.github.madangryscientist.toggleslash.sdks.java.internal.Sync;
 import com.github.madangryscientist.toggleslash.sdks.java.internal.Tuning;
 import com.github.madangryscientist.toggleslash.sdks.java.internal.Usage;
+import java.util.Map;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -24,12 +25,14 @@ public final class Client implements AutoCloseable {
   private final Hub hub;
   private final Sync sync;
   private final Usage usage;
+  private final Map<String, Object> overrides;
   private final CountDownLatch done = new CountDownLatch(1);
 
   private Client(Options options, Tuning tuning) {
     this.hub = new Hub(options, tuning);
     this.sync = new Sync(hub);
     this.usage = new Usage(hub);
+    this.overrides = Overrides.start(options);
     this.sync.start();
     this.usage.start();
   }
@@ -294,7 +297,22 @@ public final class Client implements AutoCloseable {
     Long version = null;
     try {
       Ruleset ruleset = core.ruleset();
-      if (ruleset == null) {
+      String name = overrides.isEmpty() || flagKey == null ? null : Overrides.name(flagKey);
+      if (name != null && overrides.containsKey(name)) {
+        // Contract 15: the override answers before any ruleset, with the index of the first
+        // equal variation of the held flag, or none.
+        Object pinned = overrides.get(name);
+        version = ruleset == null ? null : ruleset.flagVersion(flagKey);
+        Object converted = Kinds.convert(want, pinned, fallback, type);
+        if (converted == Kinds.MISMATCH) {
+          reason = Reason.error(ErrorCode.TYPE_MISMATCH);
+        } else {
+          value = converted;
+          index = ruleset == null ? null : ruleset.indexOf(flagKey, pinned);
+          reason = Reason.of(ReasonKind.OVERRIDE);
+          served = true;
+        }
+      } else if (ruleset == null) {
         reason = Reason.error(ErrorCode.NOT_READY);
       } else {
         version = ruleset.flagVersion(flagKey);
@@ -320,7 +338,7 @@ public final class Client implements AutoCloseable {
       reason = Reason.error(ErrorCode.EVALUATION_FAILED);
       hub.report(new SdkException("evaluation failed: " + e.getClass().getSimpleName(), e));
     }
-    if (served) {
+    if (served && index != null) {
       usage.count(flagKey, index);
     }
     runHook(flagKey, context, value, index, reason, core.etag(), version);

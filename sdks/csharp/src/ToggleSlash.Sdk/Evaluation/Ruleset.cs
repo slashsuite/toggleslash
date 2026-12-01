@@ -35,6 +35,29 @@ internal sealed class Ruleset
     internal double? VersionOf(string key) =>
         _flags.TryGetValue(key, out var entry) && entry is ReadyEntry ready ? ready.Flag.Version : null;
 
+    /// <summary>
+    /// The index of the first variation of a ready flag equal to a value as JSON: the variation index an environment
+    /// override reports (contract section 15). Null for a missing or not ready flag, or when no variation is equal.
+    /// </summary>
+    internal int? IndexOf(string key, JsonValue value)
+    {
+        if (!_flags.TryGetValue(key, out var entry) || entry is not ReadyEntry ready)
+        {
+            return null;
+        }
+
+        var variations = ready.Flag.Header.Variations;
+        for (var i = 0; i < variations.Count; i++)
+        {
+            if (JsonValue.DeepEquals(variations[i], value))
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Loads a ruleset from its JSON form. A root that is not an object is an empty ruleset.</summary>
     internal static Ruleset Load(JsonValue root)
     {

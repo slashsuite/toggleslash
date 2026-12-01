@@ -24,6 +24,7 @@ public sealed partial class ToggleSlashClient : IDisposable, IAsyncDisposable
     private readonly Action<EvaluationEvent>? _afterEvaluation;
     private readonly Func<EvaluationEvent, Task>? _afterEvaluationAsync;
     private readonly Action<Exception>? _onError;
+    private readonly IReadOnlyDictionary<string, JsonValue> _overrides;
     private readonly Func<Ruleset, string, JsonValue?, EvaluationResult> _evaluate;
     private readonly TimeProvider _time;
     private readonly Func<double> _jitter;
@@ -58,6 +59,7 @@ public sealed partial class ToggleSlashClient : IDisposable, IAsyncDisposable
         var url = (options.Url ?? string.Empty).TrimEnd('/');
         _transport = new Transport(url, options.SdkKey, timeout, _time, options.Handler);
         _state = new ClientState(null, null, null, _stream ? StreamState.connecting : StreamState.off, null);
+        _overrides = Overrides.Start(options);
     }
 
     private static TimeSpan Positive(TimeSpan? value, TimeSpan fallback) => value is { } v && v > TimeSpan.Zero ? v : fallback;
@@ -271,7 +273,23 @@ public sealed partial class ToggleSlashClient : IDisposable, IAsyncDisposable
         long? flagVersion = null;
         try
         {
-            if (state.Ruleset is null)
+            if (_overrides.Count > 0 && _overrides.TryGetValue(Overrides.Name(flagKey), out var pinned))
+            {
+                // Contract 15: the override answers before NOT_READY and any ruleset, which only lends its index and version.
+                flagVersion = state.Ruleset is null ? null : VersionOf(state.Ruleset, flagKey);
+                if (!Accessor<T>.TryConvert(pinned, fallback, out var converted))
+                {
+                    reason = Reason.Error(ErrorCode.TYPE_MISMATCH);
+                }
+                else
+                {
+                    value = converted;
+                    index = state.Ruleset?.IndexOf(flagKey, pinned);
+                    reason = new Reason(ReasonKind.OVERRIDE);
+                    counted = index is not null;
+                }
+            }
+            else if (state.Ruleset is null)
             {
                 reason = Reason.Error(ErrorCode.NOT_READY);
             }

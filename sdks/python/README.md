@@ -51,8 +51,9 @@ The full table (every name, option and default, and what is a `Detail`, a `Statu
 section 1 of [`DESIGN.md`](DESIGN.md). In short: `toggleslash.create`, `client.ready()`, `client.variation(...)`,
 `client.variation_detail(...)`, `client.int_variation(...)` and `client.int_variation_detail(...)` for the
 integer accessor, `client.status()`, `client.close()`; keyword options `stream`, `poll_interval`,
-`flush_interval`, `request_timeout` (seconds), `hooks` (`toggleslash.Hooks(after_evaluation=callable)`) and
-`on_error`.
+`flush_interval`, `request_timeout` (seconds), `hooks` (`toggleslash.Hooks(after_evaluation=callable)`), `on_error`, and
+`overrides`, `env` and `on_warning` for [environment overrides](../../docs/sdk.md#in-the-other-server-sdks): a
+`TGL_FLAG_<NAME>` variable, read once in `create`, pins that flag's value in this process.
 
 ## Guarantees
 

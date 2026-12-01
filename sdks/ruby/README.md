@@ -41,7 +41,9 @@ The full table (every name, option and default, and what is a `Detail`, a `Statu
 section 1 of [`DESIGN.md`](DESIGN.md). In short: `Toggleslash.create`, `client.ready`, `client.variation(...)`,
 `client.variation_detail(...)`, `client.int_variation(...)` and `client.int_variation_detail(...)` for the
 integer accessor, `client.status`, `client.close`; keyword options `stream`, `poll_interval`, `flush_interval`,
-`request_timeout` (seconds), `hooks` (`Toggleslash::Hooks.new(after_evaluation: callable)`) and `on_error`.
+`request_timeout` (seconds), `hooks` (`Toggleslash::Hooks.new(after_evaluation: callable)`), `on_error`, and
+`overrides`, `env` and `on_warning` for [environment overrides](../../docs/sdk.md#in-the-other-server-sdks): a
+`TGL_FLAG_<NAME>` variable, read once in `create`, pins that flag's value in this process.
 
 **Secure mode.** `Toggleslash.sign_context(private_key_pem, context)` signs a context with an environment's signing key
 (the PKCS#8 PEM the server answered once) and returns the 86-character signature the browser SDK sends; it needs no
