@@ -2,6 +2,7 @@ import {
   type Clock,
   type Fetch,
   linkedController,
+  repeat,
   retryAfterMs,
   SseParser,
 } from "@slashsuite/toggleslash-sdk/shared";
@@ -36,16 +37,18 @@ export class ChangeSignal {
 
   constructor(private readonly options: ChangeSignalOptions) {}
 
-  async run(): Promise<void> {
+  run(): Promise<void> {
     const { lifetime, clock } = this.options;
-    while (!lifetime.aborted) {
+    return repeat(async () => {
+      if (lifetime.aborted) return false;
       const retryAfter = await this.open();
       this.up = false;
-      if (lifetime.aborted) return;
+      if (lifetime.aborted) return false;
       const wait = retryAfter ?? this.backoffMs;
       this.backoffMs = Math.min(this.backoffMs * 2, MAX_BACKOFF_MS);
       await clock.sleep(wait, lifetime);
-    }
+      return true;
+    });
   }
 
   /** One connection, until it ends or fails. Returns what a 429 asked to wait, or null. */
@@ -82,10 +85,10 @@ export class ChangeSignal {
   ): Promise<void> {
     const decoder = new TextDecoder();
     const parser = new SseParser();
-    for (;;) {
+    await repeat(async () => {
       watchdog.arm(STREAM_IDLE_MS, "the change signal went quiet");
       const { done, value } = await reader.read();
-      if (done) return;
+      if (done) return false;
       for (const event of parser.feed(decoder.decode(value, { stream: true }))) {
         if (event.event === "connected") {
           this.up = true;
@@ -93,6 +96,7 @@ export class ChangeSignal {
         } else if (event.event !== "changed") continue;
         this.options.onSignal();
       }
-    }
+      return true;
+    });
   }
 }

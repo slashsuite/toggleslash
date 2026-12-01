@@ -27,6 +27,19 @@ interface Stack {
   stop(): Promise<void>;
 }
 
+/** Last started, first stopped, one at a time; answers what each one that failed threw. */
+async function stopInReverse(stoppers: (() => Promise<void>)[]): Promise<unknown[]> {
+  const failures: unknown[] = [];
+  await stoppers
+    .toReversed()
+    .reduce(
+      (stopped: Promise<unknown>, stopOne) =>
+        stopped.then(() => stopOne().catch((e: unknown) => failures.push(e))),
+      Promise.resolve(),
+    );
+  return failures;
+}
+
 const secret = (bytes: number, encoding: "hex" | "base64url"): string =>
   randomBytes(bytes).toString(encoding);
 
@@ -49,8 +62,7 @@ export async function startStack(signal?: AbortSignal): Promise<Stack> {
   let stopping: Promise<void> | null = null;
   const stop = (): Promise<void> => {
     stopping ??= (async () => {
-      const failures: unknown[] = [];
-      for (const stopOne of stoppers.toReversed()) await stopOne().catch((e) => failures.push(e));
+      const failures = await stopInReverse(stoppers);
       rmSync(scratch, { recursive: true, force: true });
       if (failures.length > 0)
         throw new AggregateError(failures, "a part of the stack did not stop");

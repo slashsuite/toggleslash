@@ -68,14 +68,16 @@ describe("envs secure-mode", () => {
   });
 
   it("exits 2 on anything but on or off, and sends nothing", async () => {
-    for (const args of [["yes"], [], ["on", "extra"]]) {
-      const server = fakeServer({});
-      const result = await cli(["envs", "secure-mode", "prod", ...args, "-p", "shop"], {
-        fetch: server.fetch,
-        env: CONNECTED,
-      });
-      expect(result.code).toBe(2);
-      expect(server.seen).toHaveLength(0);
-    }
+    await Promise.all(
+      [["yes"], [], ["on", "extra"]].map(async (args) => {
+        const server = fakeServer({});
+        const result = await cli(["envs", "secure-mode", "prod", ...args, "-p", "shop"], {
+          fetch: server.fetch,
+          env: CONNECTED,
+        });
+        expect(result.code).toBe(2);
+        expect(server.seen).toHaveLength(0);
+      }),
+    );
   });
 });

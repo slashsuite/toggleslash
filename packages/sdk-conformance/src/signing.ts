@@ -9,6 +9,7 @@ import { generateKeyPairSync, type KeyObject, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord, list, record, show, str } from "./json.ts";
+import { repeat } from "./repeat.ts";
 import { REPO_ROOT, type Service } from "./service.ts";
 
 const SIGN_CONTEXT = "sign-context";
@@ -94,8 +95,13 @@ export async function runSigning(
     }
     if (found !== null) failures.push(`${name}: ${found}`);
   };
-  for (const vector of vectors)
+  let at = 0;
+  await repeat(async () => {
+    const vector = vectors[at++];
+    if (vector === undefined) return false;
     await check(vector.name, () => signsMessage(service, privateKeyPem, publicKey, vector));
+    return true;
+  });
   if (picked(refusal)) await check(refusal, () => refusesP384(service));
   return { passed: total - failures.length, skipped: 0, failures };
 }

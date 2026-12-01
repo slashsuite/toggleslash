@@ -67,12 +67,28 @@ async function expectRefused(request: APIRequestContext, base: string, name: str
   expect({ name, statuses }).toEqual({ name, statuses: [401, 405] });
 }
 
+function isCookie(value: unknown): value is { name: string; value: string } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "name" in value &&
+    "value" in value &&
+    typeof value.name === "string" &&
+    typeof value.value === "string"
+  );
+}
+
 /** The session cookie the setup project signed in with. */
 function signedInCookie(): { name: string; value: string } {
-  const state: { cookies: { name: string; value: string }[] } = JSON.parse(
-    readFileSync(SIGNED_IN_STATE, "utf8"),
-  );
-  const cookie = state.cookies.find((c) => c.name === COOKIE);
+  const state: unknown = JSON.parse(readFileSync(SIGNED_IN_STATE, "utf8"));
+  const cookies: unknown[] =
+    typeof state === "object" &&
+    state !== null &&
+    "cookies" in state &&
+    Array.isArray(state.cookies)
+      ? state.cookies
+      : [];
+  const cookie = cookies.filter(isCookie).find((c) => c.name === COOKIE);
   if (cookie === undefined) throw new Error("the setup project saved no session cookie");
   return cookie;
 }
@@ -111,9 +127,9 @@ test.describe("signed out", () => {
   test("direct requests to every server function return no data", async ({ request }) => {
     const functions = builtServerFunctions();
     expect([...functions.keys()].toSorted()).toEqual(declaredServerFunctions().toSorted());
-    for (const [name, url] of functions) {
-      await expectRefused(request, ORIGIN, name, url);
-    }
+    await Promise.all(
+      [...functions].map(([name, url]) => expectRefused(request, ORIGIN, name, url)),
+    );
   });
 
   test("a tampered cookie is refused by pages and by server functions", async ({ request }) => {

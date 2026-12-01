@@ -27,11 +27,12 @@ describe("the token never appears in output or errors", () => {
     const server = fakeServer({
       "GET /api/v1/projects": json(200, [{ key: "k", name: TOKEN, createdAt: "x" }]),
     });
-    for (const extra of [[], ["--json"]]) {
-      const result = await cli(["projects", "list", ...extra], {
-        fetch: server.fetch,
-        env: CONNECTED,
-      });
+    const results = await Promise.all(
+      [[], ["--json"]].map((extra) =>
+        cli(["projects", "list", ...extra], { fetch: server.fetch, env: CONNECTED }),
+      ),
+    );
+    for (const result of results) {
       expect(result.code).toBe(0);
       expect(result.stdout).not.toContain(TOKEN);
     }

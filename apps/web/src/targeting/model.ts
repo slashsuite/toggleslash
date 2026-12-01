@@ -15,7 +15,7 @@ export interface Clause {
   contextKind?: string;
 }
 
-export interface RolloutEntry {
+interface RolloutEntry {
   variation: number;
   /** Out of {@link WEIGHT_TOTAL}. */
   weight: number;
@@ -25,12 +25,12 @@ export type Serve =
   | { kind: "variation"; variation: number }
   | { kind: "rollout"; entries: RolloutEntry[]; contextKind?: string };
 
-export interface Rule {
+interface Rule {
   clauses: Clause[];
   serve: Serve;
 }
 
-export interface Target {
+interface Target {
   variation: number;
   contextKeys: string[];
   /** The context kind the keys belong to; absent is `user`. */
@@ -60,7 +60,7 @@ export const SEMVER_OPS = ["semverEq", "semverLt", "semverLte", "semverGt", "sem
 /** The op that tests a string against a pattern: its values are pattern strings, never numbers or booleans. */
 export const MATCHES_OP = "matches";
 /** The ops that compare points in time: their values are ISO-8601 strings with an offset, or Unix milliseconds. */
-export const DATE_OPS = ["before", "after"] as const;
+const DATE_OPS = ["before", "after"] as const;
 export const ATTRIBUTE_OPS = [
   "in",
   "contains",

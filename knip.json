@@ -1,0 +1,22 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts"],
+      "project": ["scripts/**/*.ts"]
+    },
+    "apps/example": {
+      "entry": ["src/server.ts", "src/browser.ts"]
+    },
+    "apps/web": {
+      "entry": ["e2e/*.setup.ts"]
+    },
+    "packages/e2e": {
+      "entry": ["stack/*.setup.ts"]
+    },
+    "packages/sdk": {
+      "entry": ["test-service/main.ts"]
+    }
+  },
+  "ignoreDependencies": ["oxlint", "oxlint-tsgolint"]
+}

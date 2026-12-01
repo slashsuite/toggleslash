@@ -38,15 +38,26 @@ async function homePageOrNotYet(request: APIRequestContext, last: boolean): Prom
   }
 }
 
+/** Tries again every five seconds until the page names EXPECT_COMMIT or the deadline passes. */
+async function homePageUntil(
+  request: APIRequestContext,
+  deadline: number,
+  page: HomePage,
+): Promise<HomePage> {
+  if (page.seen === EXPECT_COMMIT || Date.now() >= deadline) return page;
+  await new Promise((done) => setTimeout(done, 5_000));
+  return homePageUntil(request, deadline, await homePageOrNotYet(request, Date.now() >= deadline));
+}
+
 test("the home page names the commit it was built from", async ({ request }) => {
   test.setTimeout(COMMIT_WAIT_MS + 30_000);
   const deadline = Date.now() + (EXPECT_COMMIT ? COMMIT_WAIT_MS : 0);
-  let page = await homePageOrNotYet(request, !EXPECT_COMMIT);
-  // With no EXPECT_COMMIT the deadline is now, so the loop does not run.
-  while (page.seen !== EXPECT_COMMIT && Date.now() < deadline) {
-    await new Promise((done) => setTimeout(done, 5_000));
-    page = await homePageOrNotYet(request, Date.now() >= deadline);
-  }
+  // With no EXPECT_COMMIT the deadline is now, so there is one try.
+  const page = await homePageUntil(
+    request,
+    deadline,
+    await homePageOrNotYet(request, !EXPECT_COMMIT),
+  );
   expect(page.status).toBe(200);
   expect(page.seen, "the home page has no build-commit meta").toBeDefined();
   expect(page.seen).toMatch(BUILD_COMMIT_PATTERN);

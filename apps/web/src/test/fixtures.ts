@@ -68,16 +68,6 @@ export const checkoutConfig: Config = {
   version: 3,
 };
 
-export const darkMode: FlagDetail = {
-  ...checkout,
-  key: "dark-mode",
-  name: "Dark mode",
-  tags: ["ui"],
-  temporary: false,
-  lifecycle: "new",
-  lastEvaluated: null,
-};
-
 /** What `loadFlagDetail` answers for checkout-v2 in production, at `config`'s version. */
 export function checkoutDetail(
   config: Config = checkoutConfig,
@@ -161,7 +151,7 @@ export function apiKey(id: number, name: string, more: Partial<ApiKey> = {}): Ap
   };
 }
 
-export function segment(key: string, more: Partial<Segment> = {}): Segment {
+function segment(key: string, more: Partial<Segment> = {}): Segment {
   return {
     key,
     included: [],

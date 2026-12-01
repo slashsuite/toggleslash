@@ -15,7 +15,7 @@ function fakeFetch(routes: Record<string, () => Response>) {
   const seen: Seen[] = [];
   const doFetch: Fetch = (input, init) => {
     const method = init.method ?? "GET";
-    const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+    const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
     seen.push({
       method,
       search: new URL(input).search,
@@ -183,13 +183,14 @@ describe("lifecycle", () => {
 
   test("the detail reads the stage, and an unknown or missing word is null", async () => {
     const answers = [{ lifecycle: "inactive" }, { lifecycle: 3 }, {}];
-    const stages = [];
-    for (const extra of answers) {
-      const { doFetch } = fakeFetch({
-        "GET /api/v1/projects/shop/flags/a": () => json({ key: "a", name: "A", ...extra }),
-      });
-      stages.push((await createAdminApi(connection, doFetch).flag("shop", "a")).lifecycle);
-    }
+    const stages = await Promise.all(
+      answers.map(async (extra) => {
+        const { doFetch } = fakeFetch({
+          "GET /api/v1/projects/shop/flags/a": () => json({ key: "a", name: "A", ...extra }),
+        });
+        return (await createAdminApi(connection, doFetch).flag("shop", "a")).lifecycle;
+      }),
+    );
     expect(stages).toEqual(["inactive", null, null]);
   });
 });
@@ -276,11 +277,16 @@ describe("failures", () => {
   });
 
   test("401 and 403 are unauthorized, and name the admin token", async () => {
-    for (const status of [401, 403]) {
-      const error = await failureOf(() => new Response("", { status }));
-      expect(error.kind).toBe("unauthorized");
-      expect(error.message).toBe(`The server rejected the admin token (${status}).`);
-    }
+    const statuses = [401, 403];
+    const errors = await Promise.all(
+      statuses.map((status) => failureOf(() => new Response("", { status }))),
+    );
+    expect(errors.map((error) => [error.kind, error.message])).toEqual(
+      statuses.map((status) => [
+        "unauthorized",
+        `The server rejected the admin token (${status}).`,
+      ]),
+    );
   });
 
   test("a 5xx with no error body is unreachable; with one it is the server's error", async () => {

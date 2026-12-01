@@ -1,7 +1,7 @@
 /** Exit codes, a contract (docs in README): 0 ok, 1 the server or the network failed, 2 a usage error. */
 export const EXIT_OK = 0;
 export const EXIT_FAILURE = 1;
-export const EXIT_USAGE = 2;
+const EXIT_USAGE = 2;
 
 /** A failure the CLI reports as one line on stderr and an exit code. */
 export class CliError extends Error {

@@ -79,7 +79,7 @@ export interface HistoryEvent {
   version: number | null;
 }
 
-export interface UsageDay {
+interface UsageDay {
   day: string;
   count: number;
   variations: { variation: number; count: number }[];

@@ -6,7 +6,7 @@ import { Service, type Started, startService } from "../src/service.ts";
 import { runSigning } from "../src/signing.ts";
 import { STEPS } from "../src/steps.ts";
 
-const CAPABILITIES = ["integer-accessor", "sign-context"];
+const CAPABILITIES = new Set(["integer-accessor", "sign-context"]);
 
 describe("the scenarios in fixtures/sdk", () => {
   const scenarios = loadScenarios();
@@ -21,7 +21,7 @@ describe("the scenarios in fixtures/sdk", () => {
       const problems = [
         /^\d+(\.\d+)?$/.test(scenario.contract) ? [] : [`contract ${scenario.contract}`],
         steps.length > 0 ? [] : ["no steps"],
-        scenario.requires.filter((name) => !CAPABILITIES.includes(name)),
+        scenario.requires.filter((name) => !CAPABILITIES.has(name)),
         steps.filter((name) => !(name in STEPS)).map((name) => `step ${name}`),
       ].flat();
       return problems.map((problem) => `${scenario.name}: ${problem}`);

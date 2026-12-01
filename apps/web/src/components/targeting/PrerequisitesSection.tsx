@@ -104,7 +104,9 @@ export function PrerequisitesSection({
       </Text>
       {draft.prerequisites.map((p, i) => (
         <PrerequisiteRow
-          key={i}
+          // A prerequisite has no id, and two can name one flag while they are edited: the row's place
+          // is its identity, as it is for its DOM id.
+          key={`prerequisite-${String(i)}`}
           index={i}
           prerequisite={p}
           siblings={siblings}

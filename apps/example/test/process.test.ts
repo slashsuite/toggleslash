@@ -1,5 +1,7 @@
 import { generateKeyPairSync, verify } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
+import type { State } from "../src/app.ts";
+import { stateOf } from "./state.ts";
 
 /**
  * The real entry point (`src/server.ts`) as a subprocess, against a fake ToggleSlash server on
@@ -56,7 +58,14 @@ function fakeToggleSlash() {
 
 const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).toReversed()) await cleanup();
+  // Last started, first stopped.
+  await cleanups
+    .splice(0)
+    .toReversed()
+    .reduce<Promise<void>>(
+      (previous, cleanup) => previous.then(async () => void (await cleanup())),
+      Promise.resolve(),
+    );
 });
 
 async function startExample(env: Record<string, string>) {
@@ -78,6 +87,14 @@ async function startExample(env: Record<string, string>) {
   return { child, url: match[0] };
 }
 
+/** `/state` once the SDK has loaded the fake's ruleset, or the last answer after 200 tries. */
+async function loadedState(url: string, tries = 200): Promise<State> {
+  const state = stateOf(await (await fetch(`${url}/state?user=free-user`)).text());
+  if (state.status.etag === '"1"' || tries <= 1) return state;
+  await Bun.sleep(25);
+  return loadedState(url, tries - 1);
+}
+
 describe("src/server.ts", () => {
   it("never puts the server key in the page or /state, and closes the client on SIGTERM", async () => {
     const fake = fakeToggleSlash();
@@ -90,16 +107,9 @@ describe("src/server.ts", () => {
     });
 
     // The SDK loads the ruleset (the server key is in use) before the state shows the flag.
-    let state: {
-      flags: { key: string; value: unknown }[];
-      status: { etag: string | null };
-    } | null = null;
-    for (let i = 0; i < 200 && state?.status.etag !== '"1"'; i++) {
-      state = JSON.parse(await (await fetch(`${url}/state?user=free-user`)).text());
-      await Bun.sleep(25);
-    }
-    expect(state?.status.etag).toBe('"1"');
-    expect(state?.flags.find((f) => f.key === "new-checkout")?.value).toBe(true);
+    const state = await loadedState(url);
+    expect(state.status.etag).toBe('"1"');
+    expect(state.flags.find((f) => f.key === "new-checkout")?.value).toBe(true);
     expect(fake.seen.some((s) => s.authorization === `Bearer ${SERVER_KEY}`)).toBe(true);
 
     const page = await (await fetch(`${url}/?user=pro-user`)).text();
@@ -196,5 +206,20 @@ describe("src/server.ts", () => {
 function pageConfig(page: string): { user: { key: string }; signature?: string } {
   const match = /<script type="application\/json" id="config">([^<]*)<\/script>/.exec(page);
   if (match === null) throw new Error("the page has no #config element");
-  return JSON.parse(match[1] ?? "");
+  const config: unknown = JSON.parse(match[1] ?? "");
+  if (!isPageConfig(config)) throw new Error(`the page's #config is not one: ${match[1]}`);
+  return config;
+}
+
+function isPageConfig(value: unknown): value is { user: { key: string }; signature?: string } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "user" in value &&
+    typeof value.user === "object" &&
+    value.user !== null &&
+    "key" in value.user &&
+    typeof value.user.key === "string" &&
+    (!("signature" in value) || typeof value.signature === "string")
+  );
 }

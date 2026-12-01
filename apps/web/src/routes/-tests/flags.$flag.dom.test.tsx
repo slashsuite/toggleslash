@@ -54,9 +54,7 @@ test("after a version conflict, a details save reloads the page but keeps the ed
   expect(page.getByText("Version 3")).toBeTruthy();
   expect(page.getByText("Someone else changed this flag")).toBeTruthy();
   await user.click(page.getByRole("button", { name: "Save targeting" }));
-  expect(saveTargeting).toHaveBeenLastCalledWith({
-    data: expect.objectContaining({ version: 3 }),
-  });
+  expect(saveTargeting.mock.lastCall?.[0]?.data).toMatchObject({ version: 3 });
 });
 
 test("an unknown flag shows the server's answer as a page, not a crash", async () => {

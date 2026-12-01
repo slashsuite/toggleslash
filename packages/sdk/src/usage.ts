@@ -1,5 +1,6 @@
 import { type Clock, utcDay } from "./clock.ts";
 import { type Fetch, retryAfterMs, withTimeout } from "./http.ts";
+import { repeat } from "./repeat.ts";
 
 /** One line of `POST /sdk/v1/events`: counts only, never a context or anything about an end user. */
 interface UsageEntry {
@@ -87,13 +88,17 @@ export class UsageReporter {
     if (this.holding()) return;
     const entries = [...this.pending.values()];
     this.pending = new Map();
-    for (let start = 0; start < entries.length; start += MAX_BATCH) {
-      const batch = entries.slice(start, start + MAX_BATCH);
-      if (!(await this.post(batch))) {
-        for (const entry of entries.slice(start)) this.add(entry);
-        return;
+    let start = 0;
+    // One batch at a time: the first that fails keeps itself and every batch after it for another try.
+    await repeat(async () => {
+      if (start >= entries.length) return false;
+      if (await this.post(entries.slice(start, start + MAX_BATCH))) {
+        start += MAX_BATCH;
+        return true;
       }
-    }
+      for (const entry of entries.slice(start)) this.add(entry);
+      return false;
+    });
   }
 
   /** False when the batch should be kept for another try. */

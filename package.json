@@ -2,15 +2,25 @@
   "name": "toggleslash-workspace",
   "private": true,
   "license": "Elastic-2.0",
-  "workspaces": [
-    "packages/*",
-    "apps/*"
-  ],
+  "workspaces": {
+    "packages": [
+      "packages/*",
+      "apps/*"
+    ],
+    "catalog": {
+      "@opentelemetry/api": "1.10.0",
+      "@opentelemetry/context-async-hooks": "3.1.1",
+      "@opentelemetry/sdk-trace-base": "2.12.0",
+      "@playwright/test": "1.65.1",
+      "@types/bun": "1.4.5",
+      "vitest": "5.1.2"
+    }
+  },
   "type": "module",
   "scripts": {
     "toggleslash": "bun packages/cli/src/index.ts",
     "typecheck": "bun scripts/moon.ts run --concurrency 3 :typecheck",
-    "lint": "bun scripts/moon.ts run --concurrency 3 :lint && bun scripts/check-dashes.ts",
+    "lint": "bun scripts/moon.ts run --concurrency 3 :lint && bun scripts/check-dashes.ts && knip",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "parity": "bun scripts/parity.ts --write",
@@ -21,16 +31,18 @@
     "test:e2e": "bun scripts/moon.ts run --concurrency 3 :test-e2e",
     "test:stack": "bun scripts/moon.ts run e2e:test-stack",
     "stack": "bun packages/e2e/src/stack-cli.ts",
-    "conformance": "bun packages/sdk-conformance/src/cli.ts"
+    "conformance": "bun packages/sdk-conformance/src/cli.ts",
+    "audit": "bun audit"
   },
   "devDependencies": {
     "@moonrepo/cli": "2.6.5",
-    "@types/bun": "1.4.4",
+    "@types/bun": "catalog:",
+    "knip": "6.49.0",
     "oxfmt": "0.78.0",
-    "oxlint": "1.93.0",
+    "oxlint": "1.94.0",
     "oxlint-tsgolint": "7.0.2007",
     "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "vitest": "catalog:"
   },
   "trustedDependencies": [
     "@moonrepo/cli"

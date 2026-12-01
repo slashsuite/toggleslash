@@ -12,7 +12,7 @@ export async function gotoHydrated(page: Page, url: string) {
 }
 
 /** Resolves once `<html>` carries `data-hydrated`. The root element has no role or name, so this reads the attribute in the page. */
-export async function hydrated(page: Page) {
+async function hydrated(page: Page) {
   await expect
     .poll(() => page.evaluate(() => document.documentElement.hasAttribute("data-hydrated")))
     .toBe(true);

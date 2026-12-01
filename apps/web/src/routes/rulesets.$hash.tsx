@@ -28,7 +28,8 @@ export const Route = createFileRoute("/rulesets/$hash")({
   component: PastRuleset,
 });
 
-type Loaded = ReturnType<typeof Route.useLoaderData>;
+// Named from the server function: read back through `Route`, the type would refer to itself.
+type Loaded = Awaited<ReturnType<typeof loadRuleset>> | null;
 
 function Answer({ loaded, hash }: { loaded: Loaded; hash: string }) {
   if (loaded === null || !loaded.ok) return <RulesetNeedsScope hash={hash} />;

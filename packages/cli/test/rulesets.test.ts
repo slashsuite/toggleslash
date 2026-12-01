@@ -54,11 +54,13 @@ describe("rulesets show", () => {
   });
 
   it("exits 2 and sends no request without a hash or --env", async () => {
-    for (const args of [
-      ["rulesets", "show", "-p", "shop", "-e", "production"],
-      ["rulesets", "show", HASH, "-p", "shop"],
-    ]) {
-      const result = await run(args);
+    const results = await Promise.all(
+      [
+        ["rulesets", "show", "-p", "shop", "-e", "production"],
+        ["rulesets", "show", HASH, "-p", "shop"],
+      ].map((args) => run(args)),
+    );
+    for (const result of results) {
       expect(result.code).toBe(2);
       expect(result.seen).toEqual([]);
     }

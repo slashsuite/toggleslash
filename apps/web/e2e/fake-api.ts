@@ -4,6 +4,7 @@
  * the specs use: `POST /__reset` (back to the fixture data).
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { text as readText } from "node:stream/consumers";
 
 import { API_PORT, E2E_ADMIN_TOKEN } from "./constants.ts";
 import { db, flag, plain, reset, type Config, type Flag } from "./fake-data.ts";
@@ -35,9 +36,7 @@ function problem(res: ServerResponse, status: number, code: string, message: str
 }
 
 async function readBody(req: IncomingMessage): Promise<Body> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(Buffer.from(chunk));
-  const text = Buffer.concat(chunks).toString("utf8");
+  const text = await readText(req);
   if (text === "") return {};
   const parsed: unknown = JSON.parse(text);
   return typeof parsed === "object" && parsed !== null

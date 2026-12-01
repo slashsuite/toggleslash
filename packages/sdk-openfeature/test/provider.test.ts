@@ -88,14 +88,16 @@ describe("resolution", () => {
         value: { a: 2 },
       },
     ];
-    for (const { run, value } of cases) {
-      const client = new FakeClient(served(value, 3));
-      const result = await run(new ToggleSlashProvider(client));
-      expect(result.value).toEqual(value);
-      expect(result.variant).toBe("3");
-      expect(client.calls).toHaveLength(1);
-      expect(client.calls[0]?.flagKey).toBe("f");
-    }
+    await Promise.all(
+      cases.map(async ({ run, value }) => {
+        const client = new FakeClient(served(value, 3));
+        const result = await run(new ToggleSlashProvider(client));
+        expect(result.value).toEqual(value);
+        expect(result.variant).toBe("3");
+        expect(client.calls).toHaveLength(1);
+        expect(client.calls[0]?.flagKey).toBe("f");
+      }),
+    );
     const client = new FakeClient(served("x"));
     await new ToggleSlashProvider(client).resolveStringEvaluation("flag-1", "the-default", {
       targetingKey: "u",

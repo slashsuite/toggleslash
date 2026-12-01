@@ -11,13 +11,13 @@ export interface SingleContext {
 }
 
 /** One entry of a multi context. Its kind is its property name in `contexts`, so it has no `kind`. */
-export interface ContextEntry {
+interface ContextEntry {
   key: string;
   attributes?: Attributes;
 }
 
 /** Several contexts of different kinds, evaluated together. */
-export interface MultiContext {
+interface MultiContext {
   kind: "multi";
   contexts: Readonly<Record<string, ContextEntry>>;
 }

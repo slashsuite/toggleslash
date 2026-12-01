@@ -81,7 +81,7 @@ function ruleProblem(rule: Body, path: string, count: number): string | null {
 }
 
 /** The first thing wrong with a config body, in the server's words (the path first), or nothing. */
-export function configProblem(body: Body, count: number): string | null {
+function configProblem(body: Body, count: number): string | null {
   if (typeof body["on"] !== "boolean") return "on must be a boolean.";
   const off = body["offVariation"];
   if (off !== null && (typeof off !== "number" || off < 0 || off >= count)) {

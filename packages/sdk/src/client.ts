@@ -7,6 +7,7 @@ import {
 } from "@slashsuite/toggleslash-engine";
 import { type Clock, systemClock } from "./clock.ts";
 import type { Fetch } from "./http.ts";
+import { repeat } from "./repeat.ts";
 import { type ClientStatus, RulesetSync } from "./sync.ts";
 import { UsageReporter } from "./usage.ts";
 
@@ -235,11 +236,14 @@ class ToggleSlashClient implements Client {
     return { value, variationIndex, reason };
   }
 
-  private async runFlushLoop(intervalMs: number): Promise<void> {
-    while (!this.flushLoop.signal.aborted) {
-      await this.clock.sleep(intervalMs, this.flushLoop.signal);
-      if (!this.flushLoop.signal.aborted) await this.usage.flush();
-    }
+  private runFlushLoop(intervalMs: number): Promise<void> {
+    const { signal } = this.flushLoop;
+    return repeat(async () => {
+      if (signal.aborted) return false;
+      await this.clock.sleep(intervalMs, signal);
+      if (!signal.aborted) await this.usage.flush();
+      return true;
+    });
   }
 
   private async shutDown(): Promise<void> {
