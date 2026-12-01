@@ -8,6 +8,7 @@ on:
       - "docs/sdk-contract.md"
       - "docs/sdk-test-service.md"
       - "packages/sdk-conformance/**"
+      - ".tool-versions"
       - ".github/workflows/sdk-go.yml"
   push:
     branches: [main]

@@ -3,7 +3,7 @@
 Five minutes, on your own machine: start the server, create a flag with the CLI, and read it from the
 TypeScript server SDK. Nothing here is hosted or published.
 
-You need [Bun](https://bun.sh) 1.4.2 and the .NET SDK 10.0.402 (`.tool-versions` and `global.json`). If
+You need [Bun](https://bun.sh) 1.4.5 and the .NET SDK 10.0.402 (`.tool-versions` and `global.json`). If
 you would rather not install .NET, run the server in Docker instead; see [`self-hosting.md`](self-hosting.md).
 
 ## 1. Install

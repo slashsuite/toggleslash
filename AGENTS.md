@@ -163,6 +163,8 @@ run the same commands locally, and the local gate does not. In CI the required `
 the SDK image matches `global.json`. `.dockerignore` keeps `node_modules`, `bin`, `obj` and any `*.db` out of the
 context. `apps/web` is not containerised.
 
+Dependabot watches bun, github-actions, nuget, docker and the five SDK manifests weekly (`.github/dependabot.yml`). It never moves the .NET SDK (the `global.json` pin, `.tool-versions` and the Dockerfile's SDK image move together by hand) or a .NET major.
+
 **Generated files are not formatted.** `oxfmt` rewrites what it is given, so anything a tool writes
 is excluded in `.oxfmtrc.json`'s `ignorePatterns`: the route tree, `worker-configuration.d.ts`
 and the `dotnet-tools.json` manifest. Add a pattern when a new generator appears. `**/*.md` is ignored too.

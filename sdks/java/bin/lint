@@ -19,7 +19,12 @@ files=$(find src/main src/test test-service/src -name '*.java' | sort)
 # shellcheck disable=SC2086
 run google-java-format --set-exit-if-changed --dry-run $files
 
-# Checkstyle is a bare JAR under mise: resolve its path inside mise (outside it the path is a shim that
-# `java -jar` rejects as a corrupt jarfile).
-jar=$(run sh -c 'command -v checkstyle')
+# Resolve checkstyle's install path inside mise (outside it the path is a shim). mise before 2026.11.16
+# installs the bare JAR as `checkstyle`; from 2026.11.16 `checkstyle` is a shell wrapper beside
+# `checkstyle.jar`, which `java -jar` rejects as a corrupt jarfile. Take the JAR in either layout.
+bin=$(run sh -c 'command -v checkstyle')
+jar="$bin"
+if [ -f "$bin.jar" ]; then
+  jar="$bin.jar"
+fi
 run java -jar "$jar" -c checkstyle.xml src/main/java

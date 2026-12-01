@@ -15,3 +15,61 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # The server and its tests target net10.0, so the ASP.NET Core, EF Core and Extensions packages and
+  # dotnet-ef stay on the .NET 10 line. A move to .NET 11 is a hand change together with the SDK.
+  - package-ecosystem: nuget
+    directories:
+      - "/"
+      - "/apps/server/ToggleSlash.Server"
+      - "/apps/server/ToggleSlash.Server.Tests"
+      - "/apps/server/ToggleSlash.Evaluation.Tests"
+      - "/sdks/csharp/tests/ToggleSlash.Sdk.Tests"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet-ef"
+        update-types: ["version-update:semver-major"]
+  # The build image (mcr.microsoft.com/dotnet/sdk) moves by hand with global.json and .tool-versions.
+  # The runtime image (mcr.microsoft.com/dotnet/aspnet) may move within .NET 10, tag and digest together.
+  - package-ecosystem: docker
+    directory: /apps/server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "dotnet/sdk"
+      - dependency-name: "dotnet/aspnet"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: gomod
+    directory: /sdks/go
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: pip
+    directory: /sdks/python
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: maven
+    directory: /sdks/java
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      maven-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: bundler
+    directory: /sdks/ruby
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
