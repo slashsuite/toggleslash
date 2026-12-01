@@ -25,6 +25,11 @@ jobs:
     name: Go SDK (lint, test, conformance)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # mise reads every config up to the repo root, so it sees the root .tool-versions (Bun, .NET).
+    # This keeps both out of every mise call in the job, including the auto-install that
+    # `mise exec` in bin/lint and bin/test would run. Bun comes from setup-bun; .NET is not used.
+    env:
+      MISE_DISABLE_TOOLS: bun,dotnet
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,8 +40,9 @@ jobs:
       # The toolchain step: Go, golangci-lint and zig at the versions sdks/go/mise.toml pins.
       # jdx/mise-action rather than actions/setup-go, because bin/lint calls golangci-lint and
       # bin/test gives cgo zig as its C compiler for -race, so all three tools come from the one
-      # file that names their versions. install_args limits it to those three, so the root
-      # .tool-versions (.NET, a second Bun) is not installed here.
+      # file that names their versions. install_args limits the install step to those three; the
+      # job's MISE_DISABLE_TOOLS keeps the root .tool-versions (.NET, a second Bun) out of `mise exec`
+      # in bin/lint and bin/test.
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           working_directory: sdks/go
