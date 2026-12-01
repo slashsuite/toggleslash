@@ -13,6 +13,7 @@ import {
   type Values,
 } from "../command.ts";
 import { UsageError } from "../errors.ts";
+import { flagsVariations } from "./variations.ts";
 import { cell, details, expectObject, expectObjects, table, type JsonObject } from "../render.ts";
 
 const flagsList: Command = {
@@ -289,6 +290,7 @@ const flagsHistory: Command = {
 export const FLAGS: readonly Command[] = [
   flagsList,
   flagsShow,
+  flagsVariations,
   flagsCreate,
   flagsArchive,
   flagsDelete,

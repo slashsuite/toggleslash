@@ -87,6 +87,13 @@ function clientOptions(body: Record<string, unknown>, entry: Recorded): ClientOp
     },
   };
   if (typeof body["stream"] === "boolean") options.stream = body["stream"];
+  if (typeof body["overrides"] === "boolean") options.overrides = body["overrides"];
+  // The harness's `env` replaces the process environment, so a variable on the machine never leaks in.
+  const env = body["env"];
+  options.env = isRecord(env)
+    ? Object.fromEntries(Object.entries(env).map(([name, value]) => [name, String(value)]))
+    : {};
+  options.onWarning = () => {};
   const poll = numberOption(body, "pollIntervalMs");
   if (poll !== undefined) options.pollIntervalMs = poll;
   const flush = numberOption(body, "flushIntervalMs");
@@ -164,7 +171,10 @@ async function sign(request: Request): Promise<Response> {
 
 const TOP_LEVEL: Record<string, (request: Request) => Promise<Response>> = {
   "GET /": async () =>
-    Response.json({ name: "toggleslash-sdk (TypeScript)", capabilities: ["sign-context"] }),
+    Response.json({
+      name: "toggleslash-sdk (TypeScript)",
+      capabilities: ["sign-context", "env-override"],
+    }),
   "POST /clients": create,
   "POST /sign": sign,
 };

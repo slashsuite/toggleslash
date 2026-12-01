@@ -52,6 +52,9 @@ what it cannot see.
   `usage.json`, `rate-limit.json`.
 - [ ] Hook events and `onError`, a hook that raises and an `onError` that raises (contract 10): the harness,
   `hooks.json`.
+- [ ] Environment overrides (contract 15), if the SDK has them: the service advertises `env-override` and the
+  harness runs `env-override.json`; `onWarning` names flags and never a value, by a native test. An SDK without them
+  marks the line `n/a: no environment overrides yet`, and the harness skips those scenarios.
 - [ ] `close` in order, twice at once, during a hold, with a final flush (contract 11): the harness,
   `close.json`, `rate-limit.json`, `usage.json`, `status.json`.
 - [ ] `signContext(privateKeyPem, context)` is in the public API, needs no client, signs the bytes

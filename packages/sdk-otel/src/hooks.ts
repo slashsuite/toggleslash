@@ -16,8 +16,8 @@ export interface TracingOptions {
 }
 
 /**
- * The semantic conventions' well-known `feature_flag.result.reason` values where one applies. The two kinds
- * with no well-known equivalent keep their own lowercase name, which the conventions allow.
+ * The semantic conventions' well-known `feature_flag.result.reason` values where one applies. The kinds with no
+ * well-known equivalent keep their own lowercase name, which the conventions allow.
  */
 const REASONS: Record<DetailReason["kind"], string> = {
   OFF: "disabled",
@@ -25,6 +25,7 @@ const REASONS: Record<DetailReason["kind"], string> = {
   RULE_MATCH: "targeting_match",
   FALLTHROUGH: "fallthrough",
   PREREQUISITE_FAILED: "prerequisite_failed",
+  OVERRIDE: "override",
   ERROR: "error",
 };
 

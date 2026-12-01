@@ -13,6 +13,18 @@ export const flagCases: Case[] = [
     reply: [{ ...flag, lifecycle: "inactive" }],
   },
   {
+    command: "flags variations",
+    args: ["flags", "variations", "new-checkout", "--project", "shop"],
+    routes: { [`GET ${P}/shop/flags/new-checkout`]: json(200, flag) },
+    method: "GET",
+    path: `${P}/shop/flags/new-checkout`,
+    shows: ["INDEX", "VALUE", "ENV", "TGL_FLAG_NEW_CHECKOUT=true", "TGL_FLAG_NEW_CHECKOUT=false"],
+    reply: [
+      { index: 0, value: true, env: "TGL_FLAG_NEW_CHECKOUT=true" },
+      { index: 1, value: false, env: "TGL_FLAG_NEW_CHECKOUT=false" },
+    ],
+  },
+  {
     command: "flags delete",
     args: ["flags", "delete", "new-checkout", "--project", "shop"],
     routes: { [`DELETE ${P}/shop/flags/new-checkout`]: new Response(null, { status: 204 }) },

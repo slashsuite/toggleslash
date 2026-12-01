@@ -6,7 +6,7 @@ import { Service, type Started, startService } from "../src/service.ts";
 import { runSigning } from "../src/signing.ts";
 import { STEPS } from "../src/steps.ts";
 
-const CAPABILITIES = new Set(["integer-accessor", "sign-context"]);
+const CAPABILITIES = new Set(["integer-accessor", "sign-context", "env-override"]);
 
 describe("the scenarios in fixtures/sdk", () => {
   const scenarios = loadScenarios();

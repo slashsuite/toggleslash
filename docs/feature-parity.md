@@ -13,8 +13,8 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 
 | Metric | ToggleSlash | LD | Unleash | Flagsmith | GrowthBook | Split | Optimizely | PostHog | ConfigCat |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ✅ yes | 29 | 64 | 44 | 44 | 42 | 47 | 38 | 38 | 30 |
-| 🟡 partial | 12 | 0 | 13 | 15 | 18 | 12 | 21 | 19 | 19 |
+| ✅ yes | 30 | 65 | 44 | 44 | 43 | 48 | 39 | 39 | 31 |
+| 🟡 partial | 12 | 0 | 14 | 16 | 18 | 12 | 21 | 19 | 19 |
 | ❌ no | 26 | 3 | 10 | 8 | 7 | 8 | 8 | 10 | 18 |
 
 ## Matrix
@@ -95,6 +95,7 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Streaming updates | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
 | Polling fallback | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Bootstrap and offline mode | 🟡 | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Local overrides | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Relay or persistent store | ❌ | ✅ | ✅ | ✅ | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
 | Server-side evaluation API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Usage counts | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
@@ -199,6 +200,7 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Streaming updates | ✅ | `api:/sdk/v1/ruleset`<br>`api:/sdk/v1/stream`<br>`api:/sdk/v1/changes`<br>`path:packages/sdk`<br>`doc:docs/sdk.md`<br>SSE carries the ETag only and the SDK refetches; a client key gets a separate signal with no data. One server process only. |
 | Polling fallback | ✅ | `path:packages/sdk`<br>`doc:docs/sdk.md`<br>`test:packages/sdk/test/status.test.ts` |
 | Bootstrap and offline mode | 🟡 | `path:packages/sdk`<br>`doc:docs/sdk.md`<br>The SDK keeps the last ruleset in memory but has no explicit bootstrap input. |
+| Local overrides | ✅ | `path:packages/sdk/src/overrides.ts`<br>`test:packages/sdk/test/overrides.test.ts`<br>`path:fixtures/sdk/env-override.json`<br>`doc:docs/sdk-contract.md`<br>`cli:flags variations`<br>The TypeScript server SDK reads TGL_FLAG_<KEY> variables at construction; the other server SDKs do not yet. |
 | Relay or persistent store | ❌ | none |
 | Server-side evaluation API | ✅ | `api:/sdk/v1/evaluate`<br>`api:/api/v1/projects/{project}/environments/{env}/evaluate`<br>`api:/api/v1/projects/{project}/environments/{env}/runtime`<br>`api:/api/v1/projects/{project}/environments/{env}/rulesets/{hash}`<br>`cli:diagnose`<br>`cli:runtime`<br>`cli:rulesets show`<br>`dashboard:/rulesets/$hash`<br>`path:apps/server/ToggleSlash.Evaluation` |
 | Usage counts | ✅ | `api:/sdk/v1/events`<br>`api:/api/v1/projects/{project}/flags/{flag}/usage`<br>`path:apps/server/ToggleSlash.Server/Usage`<br>Counts only; no context, context key or attribute is stored. |
@@ -214,7 +216,7 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Security headers, body limits and timeouts | ✅ | `path:apps/server/ToggleSlash.Server/Hardening/SecurityHeaders.cs`<br>`path:apps/server/ToggleSlash.Server/Hardening/RequestLimits.cs`<br>`path:apps/web/src/api/security-headers.server.ts`<br>`test:apps/server/ToggleSlash.Server.Tests/HardeningTests.cs`<br>`test:apps/server/ToggleSlash.Server.Tests/CorsTests.cs`<br>`test:apps/web/e2e/security-headers.spec.ts`<br>`doc:docs/self-hosting.md`<br>No HSTS from either: terminate TLS in front and set it there. Request timeouts are cooperative: a handler that ignores its cancellation token runs to completion. Not compared with other vendors. |
 | Terraform provider | ❌ | none |
 | MCP server | ❌ | none |
-| CLI | 🟡 | `path:packages/cli`<br>`cli:config set-url`<br>`cli:config set-token`<br>Projects, environments, flags with their targeting, segments, keys, tokens, diagnose and runtime; no audit trail or usage commands. |
+| CLI | 🟡 | `path:packages/cli`<br>`cli:config set-url`<br>`cli:config set-token`<br>Projects, environments, flags with their targeting and variations, segments, keys, tokens, diagnose and runtime; no audit trail or usage commands. |
 
 ### Platform
 

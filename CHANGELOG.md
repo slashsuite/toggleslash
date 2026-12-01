@@ -9,6 +9,18 @@ All notable changes to the six ToggleSlash npm packages are listed here. They sh
 
 ## 0.2.0 (unreleased)
 
+### Added
+
+- Environment overrides in the server SDK: a `TGL_FLAG_<KEY>` variable (the key uppercased, every character outside
+  `A-Z` and `0-9` as `_`) pins that flag to its value, parsed as JSON or else taken as the string written. The SDK
+  reads the environment once, in `createClient`; an override answers before the ruleset, with or without one, with the
+  new reason kind `OVERRIDE` and the index of the variation it equals (or none). `overrides: false` turns it off, `env`
+  replaces `process.env`, and `onWarning` gets one line naming the overridden flags, never their values (stderr by
+  default). The OpenFeature provider maps the reason to `OVERRIDE` and the OpenTelemetry hook to `override`. See
+  `docs/sdk-contract.md`, section 15.
+- `toggleslash flags variations <flag> --project <project>` prints each variation of a flag with the
+  `TGL_FLAG_<NAME>=<json>` line that pins it.
+
 ### Changed
 
 - **Breaking:** Moved all six npm packages from the `@hackcove` scope to `@slashsuite` (`@slashsuite/toggleslash`,
