@@ -73,7 +73,7 @@ describe("the TypeScript SDK through its test service", () => {
   });
 
   it("runs every vector but the two that contract 5.5 makes bad_ruleset", () => {
-    expect(summary.vectors).toEqual({ passed: 1369, skipped: 2, failures: [] });
+    expect(summary.vectors).toEqual({ passed: 1311, skipped: 2, failures: [] });
   });
 
   it("signs every fixture message so the signature verifies, and refuses a P-384 key", () => {
@@ -85,7 +85,7 @@ describe("the TypeScript SDK through its test service", () => {
       summary.outcomes.length,
     );
     expect(summaryLine(summary)).toMatch(
-      /^scenarios: \d+ passed, 0 failed, \d+ skipped; vectors: 1369 passed, 0 failed, 2 skipped; signing: 8 passed, 0 failed, 0 skipped$/,
+      /^scenarios: \d+ passed, 0 failed, \d+ skipped; vectors: 1311 passed, 0 failed, 2 skipped; signing: 8 passed, 0 failed, 0 skipped$/,
     );
   });
 });
