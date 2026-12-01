@@ -31,7 +31,7 @@ starts it.
 | `signContext` | `static string Signing.SignContext(string privateKeyPem, object? context)` (contract section 14): needs no client, takes the context as the accessors do, and answers the 86-character base64url P1363 signature. The one call that throws: an `ArgumentException` for an invalid context or a key that is not an ECDSA P-256 private key (the curve is checked by OID, since `ECDsa.ImportFromPem` also reads a P-384 key), an `ArgumentNullException` for a null key. |
 
 **The closed sets keep their spelling.** `ReasonKind` is an enum with the members `OFF`, `PREREQUISITE_FAILED`,
-`TARGET_MATCH`, `RULE_MATCH`, `FALLTHROUGH`, `ERROR`. `ErrorCode` is an enum with `INVALID_CONTEXT`,
+`TARGET_MATCH`, `RULE_MATCH`, `FALLTHROUGH`, `ERROR`, `OVERRIDE`. `ErrorCode` is an enum with `INVALID_CONTEXT`,
 `FLAG_NOT_FOUND`, `SEGMENT_NOT_FOUND`, `MALFORMED_FLAG`, `MALFORMED_SEGMENT`, `PREREQUISITE_CYCLE`,
 `PREREQUISITE_DEPTH_EXCEEDED`, `NOT_READY`, `TYPE_MISMATCH`, `EVALUATION_FAILED`. `StreamState` is an enum with the
 lower-case members `off`, `connecting`, `connected`, `disconnected`, `closed`. The `.editorconfig` allows these names

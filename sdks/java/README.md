@@ -41,8 +41,10 @@ try (Client client =
 `Client.create` returns at once and never throws. The `...Variation` methods and their `...VariationDetail`
 twins never wait for the network: before the first load they answer your fallback with the reason `ERROR` /
 `NOT_READY`. A client is safe to use from many threads. A context is a plain `Map` (`Context` builds them); the
-options are `url`, `sdkKey`, `stream`, `pollInterval`, `flushInterval`, `requestTimeout`, `afterEvaluation` and
-`onError`.
+options are `url`, `sdkKey`, `stream`, `pollInterval`, `flushInterval`, `requestTimeout`, `afterEvaluation`,
+`onError`, and `overrides`, `env` and `onWarning` for
+[environment overrides](../../docs/sdk.md#in-the-other-server-sdks): a `TGL_FLAG_<NAME>` variable, read once in
+`Client.create`, pins that flag's value in this process.
 
 For an environment with secure mode on, sign each user's context on your server with
 `Signing.signContext(System.getenv("TOGGLESLASH_SIGNING_KEY"), user)` and hand the signature to the page for the

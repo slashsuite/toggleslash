@@ -21,10 +21,10 @@ module Toggleslash
     INT64_MAX = (2**63) - 1
     FLOAT_INT64_LIMIT = 9_223_372_036_854_775_808.0
 
-    # @api private The keywords after `on_error` are test seams, not part of the public API.
+    # @api private The keywords after `on_warning` are test seams, not part of the public API.
     def initialize(url:, sdk_key:, stream: true, poll_interval: DEFAULT_POLL, flush_interval: DEFAULT_FLUSH,
-                   request_timeout: DEFAULT_TIMEOUT, hooks: nil, on_error: nil,
-                   transport: nil, clock: nil, jitter: nil, stream_watchdog: nil, evaluator: nil)
+                   request_timeout: DEFAULT_TIMEOUT, hooks: nil, on_error: nil, overrides: true, env: nil,
+                   on_warning: nil, transport: nil, clock: nil, jitter: nil, stream_watchdog: nil, evaluator: nil)
       @endpoint = Http::Endpoint.new(url.is_a?(String) ? url.sub(%r{/+\z}, "") : "")
       @headers = { "Authorization" => "Bearer #{sdk_key if sdk_key.is_a?(String)}" }.freeze
       @stream_on = stream != false
@@ -33,6 +33,7 @@ module Toggleslash
       @request_timeout = Client.duration(request_timeout, DEFAULT_TIMEOUT)
       @after_evaluation = Client.hook_of(hooks)
       @on_error = on_error.respond_to?(:call) ? on_error : nil
+      @overrides = Overrides.start(overrides != false, env, on_warning)
       @transport = transport || Http::Transport.new
       @clock = clock || Clock.new
       @jitter = jitter || -> { 0.5 + (Random.rand * 0.5) }
@@ -248,12 +249,25 @@ module Toggleslash
     end
 
     def compute(held, flag_key, context, fallback, integer)
+      unless @overrides.empty?
+        name = flag_key.is_a?(String) ? Overrides.name(flag_key) : nil
+        if name && @overrides.key?(name)
+          value = @overrides[name]
+          return served(flag_key, fallback, integer, value, Overrides.index_of(held.ruleset, flag_key, value),
+                        Reason.new(kind: ReasonKind::OVERRIDE))
+        end
+      end
       ruleset = held.ruleset
       return error_detail(fallback, ErrorCode::NOT_READY) if ruleset.nil?
 
       value, index, reason = @evaluator.call(ruleset, flag_key, context)
       return Detail.new(fallback, nil, reason) if index.nil?
 
+      served(flag_key, fallback, integer, value, index, reason)
+    end
+
+    # A served value through the accessor's kind check; usage is counted only under a variation index.
+    def served(flag_key, fallback, integer, value, index, reason)
       kind = Client.kind_of(fallback)
       if integer
         # A nil fallback says nothing about the kind: the accessor's own kind (a number) is accepted.
@@ -266,7 +280,7 @@ module Toggleslash
       elsif !Client.served_matches?(kind, value)
         return error_detail(fallback, ErrorCode::TYPE_MISMATCH)
       end
-      @usage.add(flag_key, index, @clock.now.getutc.strftime("%Y-%m-%d"))
+      @usage.add(flag_key, index, @clock.now.getutc.strftime("%Y-%m-%d")) unless index.nil?
       Detail.new(value, index, reason)
     end
 

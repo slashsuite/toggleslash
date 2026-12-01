@@ -66,7 +66,7 @@ class Service
     if method == "GET" && path == "/"
       return [200,
               { "name" => "toggleslash-sdk (Ruby)",
-                "capabilities" => %w[integer-accessor sign-context] }]
+                "capabilities" => %w[integer-accessor sign-context env-override] }]
     end
     return [201, create(parse(body))] if method == "POST" && path == "/clients"
     return sign(parse(body)) if method == "POST" && path == "/sign"
@@ -124,6 +124,11 @@ class Service
     entry = Entry.new
     options = { url: body["url"].to_s, sdk_key: body["sdkKey"].to_s, on_error: error_recorder(entry, body) }
     options[:stream] = body["stream"] if [true, false].include?(body["stream"])
+    options[:overrides] = body["overrides"] if [true, false].include?(body["overrides"])
+    # The harness's `env` replaces the process environment, so a variable on the machine never leaks in.
+    env = body["env"]
+    options[:env] = env.is_a?(Hash) ? env.select { |_name, value| value.is_a?(String) } : {}
+    options[:on_warning] = ->(_message) {}
     { pollIntervalMs: :poll_interval, flushIntervalMs: :flush_interval, requestTimeoutMs: :request_timeout }
       .each do |name, option|
         value = body[name.to_s]

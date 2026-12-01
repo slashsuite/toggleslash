@@ -110,7 +110,7 @@ class Service:
         if method == "GET" and path == "/":
             return 200, {
                 "name": "toggleslash-sdk (Python)",
-                "capabilities": ["integer-accessor", "sign-context"],
+                "capabilities": ["integer-accessor", "sign-context", "env-override"],
             }
         if method == "POST" and path == "/clients":
             return 201, self.create(self.parse(body))
@@ -179,6 +179,16 @@ class Service:
         }
         if isinstance(body.get("stream"), bool):
             options["stream"] = body["stream"]
+        if isinstance(body.get("overrides"), bool):
+            options["overrides"] = body["overrides"]
+        # The harness's `env` replaces the process environment, so a variable on the machine never leaks in.
+        env = body.get("env")
+        options["env"] = (
+            {name: value for name, value in env.items() if isinstance(value, str)}
+            if isinstance(env, dict)
+            else {}
+        )
+        options["on_warning"] = lambda _message: None
         for name, option in (
             ("pollIntervalMs", "poll_interval"),
             ("flushIntervalMs", "flush_interval"),

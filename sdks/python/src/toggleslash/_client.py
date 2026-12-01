@@ -8,8 +8,8 @@ import math
 import random
 import threading
 import time
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from . import _json
@@ -23,6 +23,7 @@ from ._http import (
     Wake,
     retry_after,
 )
+from ._overrides import json_equal, override_name, start_overrides
 from ._ruleset import Ruleset, create_ruleset
 from ._sse import SseParser
 from ._types import (
@@ -62,6 +63,8 @@ class Config:
     request_timeout: float = DEFAULT_TIMEOUT
     after_evaluation: Callable[[EvaluationEvent], Any] | None = None
     on_error: Callable[[Exception], Any] | None = None
+    # The environment overrides read at create (contract 15), by variable name, with their parsed values.
+    overrides: Mapping[str, Any] = field(default_factory=dict)
     now: Callable[[], float] = time.time
     monotonic: Callable[[], float] = time.monotonic
     random: Callable[[], float] = random.random
@@ -120,6 +123,17 @@ def _whole_in_range(value: Any) -> bool:
             return False
         return INT_MIN <= value < INT_LIMIT
     return INT_MIN <= value < INT_LIMIT
+
+
+def _index_of(held: _Held | None, flag_key: str, value: Any) -> int | None:
+    """The first variation of the flag, in the ruleset held, equal to `value` as JSON; None if there is none."""
+    entry = held.ruleset.flags.get(flag_key) if held is not None else None
+    if entry is None or entry.status != "ready" or entry.flag is None:
+        return None
+    for index, variation in enumerate(entry.flag["variations"]):
+        if json_equal(variation, value):
+            return index
+    return None
 
 
 def _reason(outcome: Outcome) -> Reason:
@@ -252,12 +266,45 @@ class Client:
     def _detail(
         self, held: _Held | None, flag_key: Any, context: Any, fallback: Any, integer: bool
     ) -> Detail:
+        overrides = self._config.overrides
+        if overrides and isinstance(flag_key, str):
+            name = override_name(flag_key)
+            if name in overrides:
+                return self._overridden(held, flag_key, overrides[name], fallback, integer)
         if held is None:
             return Detail(fallback, None, _error_reason(ErrorCode.NOT_READY))
         outcome = evaluate(held.ruleset, flag_key, context)
         if outcome.variation_index is None:
             return Detail(fallback, None, _reason(outcome))
-        value = outcome.value
+        return self._served(
+            flag_key,
+            outcome.value,
+            outcome.variation_index,
+            _reason(outcome),
+            fallback=fallback,
+            integer=integer,
+        )
+
+    def _overridden(
+        self, held: _Held | None, flag_key: str, value: Any, fallback: Any, integer: bool
+    ) -> Detail:
+        """Contract 15: the override's value before step 1, with the type check of step 3."""
+        index = _index_of(held, flag_key, value)
+        return self._served(
+            flag_key, value, index, Reason(ReasonKind.OVERRIDE), fallback=fallback, integer=integer
+        )
+
+    def _served(
+        self,
+        flag_key: str,
+        value: Any,
+        index: int | None,
+        reason: Reason,
+        *,
+        fallback: Any,
+        integer: bool,
+    ) -> Detail:
+        """Step 3's type check on a value to serve; usage is counted only under a variation index."""
         if integer:
             matched = _whole_in_range(value) and (
                 fallback is None or _kind_of(fallback) == "number"
@@ -268,10 +315,11 @@ class Client:
             matched = _same_kind(value, fallback)
         if not matched:
             return Detail(fallback, None, _error_reason(ErrorCode.TYPE_MISMATCH))
-        self._usage.record(flag_key, outcome.variation_index)
+        if index is not None:
+            self._usage.record(flag_key, index)
         if isinstance(value, list | dict):
             value = _json.copy(value)
-        return Detail(value, outcome.variation_index, _reason(outcome))
+        return Detail(value, index, reason)
 
     def _run_hook(self, held: _Held | None, flag_key: Any, context: Any, detail: Detail) -> None:
         hook = self._config.after_evaluation
@@ -648,6 +696,9 @@ def create(
     request_timeout: float = DEFAULT_TIMEOUT,
     hooks: Hooks | None = None,
     on_error: Callable[[Exception], Any] | None = None,
+    overrides: bool = True,
+    env: Mapping[str, str] | None = None,
+    on_warning: Callable[[str], Any] | None = None,
 ) -> Client:
     """Starts a client and returns at once; the first load happens on its own thread. It never raises."""
     try:
@@ -660,6 +711,11 @@ def create(
             request_timeout=_duration(request_timeout, DEFAULT_TIMEOUT),
             after_evaluation=_hook_of(hooks),
             on_error=on_error if callable(on_error) else None,
+            overrides=start_overrides(
+                overrides is not False,
+                env if isinstance(env, Mapping) else None,
+                on_warning if callable(on_warning) else None,
+            ),
         )
     except Exception:
         config = Config(url="", sdk_key="")

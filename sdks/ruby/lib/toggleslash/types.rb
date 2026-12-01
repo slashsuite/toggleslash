@@ -8,8 +8,10 @@ module Toggleslash
     TARGET_MATCH = "TARGET_MATCH"
     RULE_MATCH = "RULE_MATCH"
     FALLTHROUGH = "FALLTHROUGH"
+    # The SDK's own: an environment override answered (contract 15).
+    OVERRIDE = "OVERRIDE"
     ERROR = "ERROR"
-    ALL = [OFF, PREREQUISITE_FAILED, TARGET_MATCH, RULE_MATCH, FALLTHROUGH, ERROR].freeze
+    ALL = [OFF, PREREQUISITE_FAILED, TARGET_MATCH, RULE_MATCH, FALLTHROUGH, OVERRIDE, ERROR].freeze
   end
 
   module ErrorCode

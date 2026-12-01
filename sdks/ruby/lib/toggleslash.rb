@@ -16,6 +16,7 @@ require_relative "toggleslash/event"
 require_relative "toggleslash/sse"
 require_relative "toggleslash/http"
 require_relative "toggleslash/usage"
+require_relative "toggleslash/overrides"
 require_relative "toggleslash/client"
 require_relative "toggleslash/sign"
 
@@ -32,12 +33,15 @@ module Toggleslash
   # @param request_timeout [Numeric] seconds a whole request may take (default 10)
   # @param hooks [Hooks, Hash, nil] `after_evaluation` is called after every evaluation
   # @param on_error [#call, nil] receives a {Toggleslash::Error} (or what a hook raised)
+  # @param overrides [Boolean] false reads no `TGL_FLAG_*` variable (default true; contract 15)
+  # @param env [Hash, nil] the variables to read overrides from, in place of the process environment
+  # @param on_warning [#call, nil] receives the one line naming the overrides set (default: one line on stderr)
   # @return [Client]
   def self.create(url:, sdk_key:, stream: true, poll_interval: Client::DEFAULT_POLL,
                   flush_interval: Client::DEFAULT_FLUSH, request_timeout: Client::DEFAULT_TIMEOUT,
-                  hooks: nil, on_error: nil)
+                  hooks: nil, on_error: nil, overrides: true, env: nil, on_warning: nil)
     Client.new(url: url, sdk_key: sdk_key, stream: stream, poll_interval: poll_interval,
                flush_interval: flush_interval, request_timeout: request_timeout, hooks: hooks,
-               on_error: on_error).start
+               on_error: on_error, overrides: overrides, env: env, on_warning: on_warning).start
   end
 end

@@ -177,6 +177,22 @@ func NewRuleset(flags, segments jsonval.Value) *Ruleset {
 	return r
 }
 
+// IndexOf is the index of the first variation of a ready flag (a valid header
+// and body) that equals value, or nil: the variation index an environment
+// override reports (docs/sdk-contract.md section 15).
+func (r *Ruleset) IndexOf(key string, value jsonval.Value) *int {
+	entry, ok := r.flags[key]
+	if !ok || !entry.headerOK || entry.code != "" {
+		return nil
+	}
+	for i, variation := range entry.header.variations {
+		if jsonval.Equal(variation, value) {
+			return &i
+		}
+	}
+	return nil
+}
+
 // FlagVersion answers the flag's `version` in this ruleset for the
 // afterEvaluation event, or nil when the ruleset has no such flag or the flag
 // is malformed at load (docs/sdk-contract.md section 10). A flag whose problem

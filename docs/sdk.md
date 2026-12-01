@@ -173,6 +173,21 @@ by default that is one line on `process.stderr`. `overrides: false` turns the fe
 map than `process.env` (a test's, or a runtime's that has no `process`). The rules are the contract's
 [section 15](sdk-contract.md#15-environment-overrides).
 
+### In the other server SDKs
+
+The server SDKs in [`sdks/`](../sdks/README.md) read the same variables by the same rules, once when the client is
+made, and pass the `env-override` conformance scenarios. Their options:
+
+| SDK | `overrides` | `env` | `onWarning` |
+| --- | --- | --- | --- |
+| Python | `overrides=True` | `env`, a `Mapping[str, str]`; `None` is `os.environ` | `on_warning(message)`; `None` is one line on `sys.stderr` |
+| Ruby | `overrides: true` | `env:`, a `Hash` of strings; `nil` is `ENV` | `on_warning:`, a callable; `nil` is one line on `$stderr` |
+| Go | `Options.Overrides *bool`; nil is on | `Options.Env map[string]string`; nil is the process environment | `Options.OnWarning func(string)`; nil is one line on `os.Stderr` |
+| Java | `Options.builder().overrides(boolean)`; on by default | `.env(Map<String, String>)`; unset is `System.getenv()` | `.onWarning(Consumer<String>)`; unset is one line on `System.err` |
+| C# | `ClientOptions.Overrides` (`bool?`); null is on | `ClientOptions.Env` (`IReadOnlyDictionary<string, string>?`); null is the process environment | `ClientOptions.OnWarning` (`Action<string>?`); null is one line on standard error |
+
+Each answers an override with the reason kind `OVERRIDE` in its own reason type.
+
 ## Secure mode: `signContext`
 
 For an environment with secure mode on, the browser SDK must send a signature over its context, made by the

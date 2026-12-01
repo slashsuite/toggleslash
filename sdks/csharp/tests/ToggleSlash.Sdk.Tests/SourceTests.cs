@@ -90,8 +90,16 @@ public partial class SourceTests
         foreach (var file in Sources("src"))
         {
             var text = Code(file);
+            // Overrides.cs writes the one override warning (contract section 15) to standard error when no OnWarning is given.
+            var overrides = Path.GetFileName(file) == "Overrides.cs";
             foreach (var banned in new[] { "Console.", "Debug.", "Trace.", "ILogger", "Microsoft.Extensions.Logging", "EventSource", "Activity", "Process.Start" })
             {
+                if (overrides && banned == "Console.")
+                {
+                    Assert.Single(text.Split("Console.").Skip(1));
+                    continue;
+                }
+
                 Assert.DoesNotContain(banned, text, StringComparison.Ordinal);
             }
         }

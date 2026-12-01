@@ -29,7 +29,7 @@ are `Options` (a builder), and `Client.create(Options)` starts it. Nothing is re
 | `onError thread` | the thread that saw the failure: the sync thread (`toggleslash-sync`) for ruleset and stream failures, the flush thread (`toggleslash-flush`) for usage failures, the caller's own thread for a hook that raised, an evaluation that raised and counts lost at `close`. No SDK lock is held while it runs. |
 
 **The closed sets keep their spelling.** `ReasonKind` is an enum with the constants `OFF`,
-`PREREQUISITE_FAILED`, `TARGET_MATCH`, `RULE_MATCH`, `FALLTHROUGH`, `ERROR`. `ErrorCode` is an enum with
+`PREREQUISITE_FAILED`, `TARGET_MATCH`, `RULE_MATCH`, `FALLTHROUGH`, `ERROR`, `OVERRIDE`. `ErrorCode` is an enum with
 `INVALID_CONTEXT`, `FLAG_NOT_FOUND`, `SEGMENT_NOT_FOUND`, `MALFORMED_FLAG`, `MALFORMED_SEGMENT`,
 `PREREQUISITE_CYCLE`, `PREREQUISITE_DEPTH_EXCEEDED`, `NOT_READY`, `TYPE_MISMATCH`, `EVALUATION_FAILED`.
 `StreamState` is an enum with `off`, `connecting`, `connected`, `disconnected`, `closed` as lower-case

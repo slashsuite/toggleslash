@@ -22,6 +22,9 @@ const (
 	ReasonRuleMatch          ReasonKind = "RULE_MATCH"
 	ReasonFallthrough        ReasonKind = "FALLTHROUGH"
 	ReasonError              ReasonKind = "ERROR"
+	// ReasonOverride is a value set by a TGL_FLAG_ variable
+	// (docs/sdk-contract.md section 15).
+	ReasonOverride ReasonKind = "OVERRIDE"
 )
 
 // ErrorCode is the code an ERROR reason carries.
@@ -165,11 +168,12 @@ func New(opts Options) (*Client, error) {
 	}
 
 	c := &Client{
-		opts:    opts,
-		stream:  stream,
-		http:    opts.httpClient,
-		readyCh: make(chan struct{}),
-		usage:   map[usageKey]int64{},
+		opts:      opts,
+		stream:    stream,
+		http:      opts.httpClient,
+		readyCh:   make(chan struct{}),
+		usage:     map[usageKey]int64{},
+		overrides: startOverrides(opts.Overrides == nil || *opts.Overrides, opts.Env, opts.OnWarning),
 	}
 	if c.http == nil {
 		c.http = newHTTPClient()

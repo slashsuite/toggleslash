@@ -33,7 +33,22 @@ public sealed class ClientOptions
     /// <summary>Receives every failure the SDK absorbs. An exception it throws is ignored.</summary>
     public Action<Exception>? OnError { get; set; }
 
-    // Test seams (contract section 13). They are internal: the public API has none, and nothing is read from the
+    /// <summary>
+    /// Read <c>TGL_FLAG_&lt;NAME&gt;</c> variables once, at create, and answer each one's flag with its value (contract
+    /// section 15). Null (not given) means on; false means nothing is read.
+    /// </summary>
+    public bool? Overrides { get; set; }
+
+    /// <summary>The variables <see cref="Overrides"/> reads, in place of the process environment. Null means the process environment.</summary>
+    public IReadOnlyDictionary<string, string>? Env { get; set; }
+
+    /// <summary>
+    /// Receives the one warning that names the override variables set (never a value). Null means one line on standard
+    /// error. An exception it throws is ignored.
+    /// </summary>
+    public Action<string>? OnWarning { get; set; }
+
+    // Test seams (contract section 13). They are internal: the public API has none, and only Overrides reads the
     // environment.
 
     /// <summary>Every wait and timer goes through this.</summary>

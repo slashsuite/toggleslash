@@ -67,6 +67,7 @@ counts it still holds.
 | `stream`, `pollInterval`, `flushInterval`, `requestTimeout` | `Options.Stream *bool`, `Options.PollInterval`, `Options.FlushInterval`, `Options.RequestTimeout` (nil or zero means the default) |
 | `hooks.afterEvaluation` | `Options.Hooks.AfterEvaluation func(Event)` |
 | `onError` | `Options.OnError func(error)` |
+| `overrides`, `env`, `onWarning` | `Options.Overrides *bool` (nil means on), `Options.Env map[string]string` (nil means the process environment), `Options.OnWarning func(string)` (nil means one line on stderr): a `TGL_FLAG_<NAME>` variable pins a flag ([environment overrides](../../docs/sdk.md#in-the-other-server-sdks)) |
 | `accessor shape` | five typed accessors with a `...Detail` sibling, no generic method |
 | `signContext` | `SignContext(privateKeyPEM string, context Context) (string, error)`: signs a context for secure mode with the environment's PKCS#8 PEM, needs no client, and returns an error for a key that is not P-256 or an invalid context (contract 14) |
 

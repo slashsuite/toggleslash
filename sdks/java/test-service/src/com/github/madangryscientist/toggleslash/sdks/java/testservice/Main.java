@@ -134,7 +134,7 @@ public final class Main {
     if (method.equals("GET") && path.equals("/")) {
       Map<String, Object> hello = new LinkedHashMap<>();
       hello.put("name", "toggleslash-sdk (Java)");
-      hello.put("capabilities", List.of("integer-accessor", "sign-context"));
+      hello.put("capabilities", List.of("integer-accessor", "sign-context", "env-override"));
       return ok(hello);
     }
     if (method.equals("POST") && path.equals("/clients")) {
@@ -219,6 +219,20 @@ public final class Main {
     if (body.get("stream") instanceof Boolean stream) {
       options.stream(stream);
     }
+    if (body.get("overrides") instanceof Boolean overrides) {
+      options.overrides(overrides);
+    }
+    // The harness's env replaces the process environment, so a variable on the machine never
+    // leaks in, and the warning is the harness's to ignore.
+    Map<String, String> env = new LinkedHashMap<>();
+    if (body.get("env") instanceof Map<?, ?> given) {
+      for (Map.Entry<?, ?> variable : given.entrySet()) {
+        if (variable.getValue() instanceof String text) {
+          env.put(String.valueOf(variable.getKey()), text);
+        }
+      }
+    }
+    options.env(env).onWarning(message -> {});
     Duration poll = millis(body, "pollIntervalMs");
     if (poll != null) {
       options.pollInterval(poll);

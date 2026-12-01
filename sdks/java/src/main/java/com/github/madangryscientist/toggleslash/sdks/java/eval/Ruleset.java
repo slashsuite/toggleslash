@@ -47,6 +47,59 @@ public final class Ruleset {
   }
 
   /**
+   * The index of the first variation of a ready flag equal to a value: the variation index an
+   * environment override reports (contract 15).
+   *
+   * @param key the flag key
+   * @param value a plain JSON tree
+   * @return the index, or null when the flag is missing or not ready, or no variation is equal
+   */
+  public Integer indexOf(String key, Object value) {
+    Entry entry = flags.get(key);
+    if (entry == null || entry.status() != Model.READY) {
+      return null;
+    }
+    List<Object> variations = entry.header().variations();
+    for (int i = 0; i < variations.size(); i++) {
+      if (jsonEqual(variations.get(i), value)) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  /** JSON equality: numbers by value (so -0 equals 0), arrays in order, objects by member. */
+  private static boolean jsonEqual(Object a, Object b) {
+    if (a instanceof Double x) {
+      return b instanceof Double y && x.doubleValue() == y.doubleValue();
+    }
+    if (a instanceof List<?> x) {
+      if (!(b instanceof List<?> y) || x.size() != y.size()) {
+        return false;
+      }
+      for (int i = 0; i < x.size(); i++) {
+        if (!jsonEqual(x.get(i), y.get(i))) {
+          return false;
+        }
+      }
+      return true;
+    }
+    if (a instanceof Map<?, ?> x) {
+      if (!(b instanceof Map<?, ?> y) || x.size() != y.size()) {
+        return false;
+      }
+      for (Map.Entry<?, ?> member : x.entrySet()) {
+        if (!y.containsKey(member.getKey())
+            || !jsonEqual(member.getValue(), y.get(member.getKey()))) {
+          return false;
+        }
+      }
+      return true;
+    }
+    return a == null ? b == null : a.equals(b);
+  }
+
+  /**
    * The number of flags the ruleset holds, malformed ones included.
    *
    * @return the count

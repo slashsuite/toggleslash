@@ -54,7 +54,7 @@ async Task Route(HttpContext context)
     {
         await Reply(context, Obj(
             ("name", JsonValue.From("toggleslash-sdk (C#)")),
-            ("capabilities", new JsonArray([JsonValue.From("integer-accessor"), JsonValue.From("sign-context")]))), 200);
+            ("capabilities", new JsonArray([JsonValue.From("integer-accessor"), JsonValue.From("sign-context"), JsonValue.From("env-override")]))), 200);
         return;
     }
 
@@ -175,6 +175,27 @@ async Task Create(HttpContext context)
         options.Stream = streamBool.Value;
     }
 
+    if (body.TryGetValue("overrides", out var overrides) && overrides is JsonBool overridesBool)
+    {
+        options.Overrides = overridesBool.Value;
+    }
+
+    // The harness's env replaces the process environment, so a variable on the machine never leaks in, and the
+    // warning is the harness's to ignore.
+    var env = new Dictionary<string, string>(StringComparer.Ordinal);
+    if (body.TryGetValue("env", out var given) && given is JsonObject variables)
+    {
+        foreach (var (name, text) in variables.Properties)
+        {
+            if (text is JsonString s)
+            {
+                env[name] = s.Value;
+            }
+        }
+    }
+
+    options.Env = env;
+    options.OnWarning = _ => { };
     options.PollInterval = Millis(body, "pollIntervalMs");
     options.FlushInterval = Millis(body, "flushIntervalMs");
     options.RequestTimeout = Millis(body, "requestTimeoutMs");
