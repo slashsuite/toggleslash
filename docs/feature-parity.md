@@ -13,8 +13,8 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 
 | Metric | ToggleSlash | LD | Unleash | Flagsmith | GrowthBook | Split | Optimizely | PostHog | ConfigCat |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ✅ yes | 30 | 65 | 44 | 44 | 43 | 48 | 39 | 39 | 31 |
-| 🟡 partial | 12 | 0 | 14 | 16 | 18 | 12 | 21 | 19 | 19 |
+| ✅ yes | 30 | 65 | 44 | 44 | 42 | 48 | 39 | 38 | 31 |
+| 🟡 partial | 12 | 0 | 14 | 16 | 19 | 12 | 21 | 20 | 19 |
 | ❌ no | 26 | 3 | 10 | 8 | 7 | 8 | 8 | 10 | 18 |
 
 ## Matrix
@@ -95,7 +95,7 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Streaming updates | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | 🟡 |
 | Polling fallback | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Bootstrap and offline mode | 🟡 | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Local overrides | ✅ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Local overrides | ✅ | ✅ | 🟡 | 🟡 | 🟡 | ✅ | ✅ | 🟡 | ✅ |
 | Relay or persistent store | ❌ | ✅ | ✅ | ✅ | 🟡 | ✅ | 🟡 | 🟡 | ✅ |
 | Server-side evaluation API | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Usage counts | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |

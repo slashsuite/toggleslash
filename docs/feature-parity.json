@@ -1234,10 +1234,10 @@
         "launchdarkly": "yes",
         "unleash": "partial",
         "flagsmith": "partial",
-        "growthbook": "yes",
+        "growthbook": "partial",
         "split": "yes",
         "optimizely": "yes",
-        "posthog": "yes",
+        "posthog": "partial",
         "configcat": "yes"
       }
     },
