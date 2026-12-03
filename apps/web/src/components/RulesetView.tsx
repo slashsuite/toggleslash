@@ -121,7 +121,7 @@ export function RulesetView({ project, env, hash, flag, ruleset }: Props) {
         title="Flags under a past ruleset"
         description={`${project} · ${env} · first served ${stamp(ruleset.firstServedAt)}`}
       />
-      <Text data-testid="ruleset-hash">
+      <Text data-testid="ruleset-hash" breakWords>
         Hash <code>{hash}</code>
       </Text>
       {flag !== null && (
@@ -159,7 +159,7 @@ export function RulesetNotFound({
   return (
     <Callout tone="warn" title="No ruleset found for that hash" data-testid="ruleset-not-found">
       <Stack gap="xs">
-        <Text>
+        <Text breakWords>
           {message} Looked up: <code>{hash}</code> in {env} of {project}.
         </Text>
         <Text>
@@ -177,7 +177,7 @@ export function RulesetNotFound({
 export function RulesetNeedsScope({ hash }: { hash: string }) {
   return (
     <Callout tone="info" title="Which project and environment?" data-testid="ruleset-needs-scope">
-      <Text>
+      <Text breakWords>
         A hash belongs to one environment, so this page needs <code>?project=</code> and{" "}
         <code>&amp;env=</code> in its address (a trace carries both). Without them there is nothing
         to look <code>{hash}</code> up in.
