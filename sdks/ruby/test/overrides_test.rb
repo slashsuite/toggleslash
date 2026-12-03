@@ -125,4 +125,16 @@ class OverridesTest < Minitest::Test
     assert_predicate value, :frozen?
     assert_predicate value["max"], :frozen?
   end
+
+  def test_a_ready_client_reports_the_first_equal_variation_of_an_override
+    server = build_server
+    server.serve_ruleset(FakeServer.ruleset(FakeServer.flag("plan", [false, "x", "x"], 0),
+                                            FakeServer.flag("theme", %w[a b], 0)))
+    client = build_client(server, env: { "TGL_FLAG_PLAN" => "x", "TGL_FLAG_THEME" => "c" }, on_warning: SILENT)
+    assert client.ready
+    equal = client.variation_detail("plan", CONTEXT, "fallback")
+    assert_equal ["x", 1, "OVERRIDE"], [equal.value, equal.variation_index, equal.reason.kind]
+    unequal = client.variation_detail("theme", CONTEXT, "fallback")
+    assert_equal ["c", nil, "OVERRIDE"], [unequal.value, unequal.variation_index, unequal.reason.kind]
+  end
 end

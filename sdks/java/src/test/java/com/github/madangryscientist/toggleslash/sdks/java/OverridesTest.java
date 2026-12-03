@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.madangryscientist.toggleslash.sdks.java.eval.Ruleset;
+import com.github.madangryscientist.toggleslash.sdks.java.testkit.Fake;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -184,5 +185,33 @@ class OverridesTest {
     assertEquals(4, ruleset.indexOf("limit", 0.0));
     assertNull(ruleset.indexOf("limit", true));
     assertNull(ruleset.indexOf("missing", 1.0));
+  }
+
+  @Test
+  void aReadyClientReportsTheFirstEqualVariationOfAnOverride() throws Exception {
+    String body =
+        Fake.body(
+            Fake.flag("plan", 2, "[false,\"x\",\"x\"]", 0),
+            Fake.flag("theme", 1, "[\"a\",\"b\"]", 0));
+    try (Fake fake = new Fake()) {
+      fake.ruleset = x -> Fake.rulesetReply(x, "\"v1\"", body);
+      Options options =
+          Options.builder().url(fake.url()).sdkKey("k").stream(false)
+              .requestTimeout(Duration.ofSeconds(3))
+              .env(Map.of("TGL_FLAG_PLAN", "x", "TGL_FLAG_THEME", "c"))
+              .onWarning(message -> {})
+              .build();
+      try (Client client = Client.create(options)) {
+        assertTrue(client.ready());
+        Detail<String> equal = client.stringVariationDetail("plan", CONTEXT, "fallback");
+        assertEquals("x", equal.value());
+        assertEquals(1, equal.variationIndex());
+        assertEquals(ReasonKind.OVERRIDE, equal.reason().kind());
+        Detail<String> unequal = client.stringVariationDetail("theme", CONTEXT, "fallback");
+        assertEquals("c", unequal.value());
+        assertNull(unequal.variationIndex());
+        assertEquals(ReasonKind.OVERRIDE, unequal.reason().kind());
+      }
+    }
   }
 }

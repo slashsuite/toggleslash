@@ -138,4 +138,27 @@ public class OverridesTests
         Assert.Null(ruleset.IndexOf("limit", JsonValue.True));
         Assert.Null(ruleset.IndexOf("missing", JsonValue.From(1.0)));
     }
+
+    [Fact]
+    public async Task AReadyClientReportsTheFirstEqualVariationOfAnOverride()
+    {
+        var ruleset = Rulesets.Ruleset(
+            """{"key":"plan","on":true,"version":2,"salt":"s","variations":[false,"x","x"],"offVariation":0,"targets":[],"prerequisites":[],"rules":[],"fallthrough":{"variation":0}}""",
+            """{"key":"theme","on":true,"version":1,"salt":"s","variations":["a","b"],"offVariation":0,"targets":[],"prerequisites":[],"rules":[],"fallthrough":{"variation":0}}""");
+        using var server = new LoopbackServer(Rulesets.Backend(() => ruleset, () => "\"v1\""));
+        using var client = Harness.Client(server, options =>
+        {
+            options.Env = new Dictionary<string, string> { ["TGL_FLAG_PLAN"] = "x", ["TGL_FLAG_THEME"] = "c" };
+            options.OnWarning = _ => { };
+        });
+        Assert.True(await Wait.WithinAsync(client.ReadyAsync(), "ready"));
+        var equal = client.StringVariationDetail("plan", Context, "fallback");
+        Assert.Equal("x", equal.Value);
+        Assert.Equal(1, equal.VariationIndex);
+        Assert.Equal(ReasonKind.OVERRIDE, equal.Reason.Kind);
+        var unequal = client.StringVariationDetail("theme", Context, "fallback");
+        Assert.Equal("c", unequal.Value);
+        Assert.Null(unequal.VariationIndex);
+        Assert.Equal(ReasonKind.OVERRIDE, unequal.Reason.Kind);
+    }
 }
