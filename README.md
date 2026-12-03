@@ -29,8 +29,14 @@ Every feature, with where it lives in the source: [FEATURES.md](FEATURES.md).
 | `fixtures/evaluation` | the language-neutral test vectors every implementation must pass |
 | `packages/cli` | the `toggleslash` command: manage projects, environments, flags and SDK keys over the admin API |
 | `packages/sdk` | the TypeScript server SDK (`@slashsuite/toggleslash-sdk` on npm, published by `release.yml`) |
+| `packages/sdk-browser` | the browser SDK: the server evaluates for one context, the SDK caches the answer and follows changes (`@slashsuite/toggleslash-sdk-browser` on npm) |
+| `packages/sdk-openfeature` | an OpenFeature provider over the server SDK (`@slashsuite/toggleslash-sdk-openfeature` on npm) |
+| `packages/sdk-otel` | puts the server SDK's evaluations and the ruleset hash on OpenTelemetry traces (`@slashsuite/toggleslash-sdk-otel` on npm) |
+| `packages/sdk-conformance` | the SDK conformance harness: runs the shared scenarios and vectors against any server SDK's test service |
+| `sdks/` | server SDKs for Go, Python, Java, C# and Ruby, each with its own CI workflow (see [`sdks/README.md`](sdks/README.md)) |
 | `apps/web` | the dashboard: TanStack Start on Cloudflare Workers; flag list, toggle, create and archive, a flag detail page (metadata, targeting editor, history, usage), and pages for environments, SDK keys, segments and the audit trail, over the server's admin API |
 | `apps/server` | the C# server (ASP.NET Core, .NET 10): owns flag data and the API |
+| `apps/example` | a fictional shop checkout on the server and browser SDKs, used by `bun run stack` |
 | `apps/server/ToggleSlash.Evaluation` | flag evaluation in C#, to the same spec and vectors as the engine; the server's `POST /sdk/v1/evaluate` uses it |
 | `packages/e2e` | the cross-language end-to-end test: the real server, CLI and SDK on localhost (`bun scripts/moon.ts run e2e:test-e2e`; needs the .NET SDK) |
 

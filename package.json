@@ -20,7 +20,7 @@
   "scripts": {
     "toggleslash": "bun packages/cli/src/index.ts",
     "typecheck": "bun scripts/moon.ts run --concurrency 3 :typecheck",
-    "lint": "bun scripts/moon.ts run --concurrency 3 :lint && bun scripts/check-dashes.ts && knip",
+    "lint": "bun scripts/moon.ts run --concurrency 3 :lint && bun scripts/check-dashes.ts && knip && bun scripts/personas.ts --check",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "parity": "bun scripts/parity.ts --write",
