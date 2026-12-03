@@ -2,16 +2,16 @@ import { Button, Cluster, Field, Section, Select, Text } from "@hackcove/ui-reac
 import { under } from "#/targeting/problems";
 import { removeAt, replaceAt } from "#/targeting/list";
 import type { Sibling } from "#/api/types";
-import type { Prerequisite } from "#/targeting/model";
+import { newId, type PrerequisiteDraft } from "#/targeting/draft";
 import { VARIATION_LABEL, type SectionProps } from "./shared";
 
 interface RowProps {
   index: number;
-  prerequisite: Prerequisite;
+  prerequisite: PrerequisiteDraft;
   siblings: Sibling[];
   error: string | undefined;
   disabled: boolean;
-  onChange: (next: Prerequisite) => void;
+  onChange: (next: PrerequisiteDraft) => void;
   onRemove: () => void;
 }
 
@@ -34,7 +34,9 @@ function PrerequisiteRow({
           disabled={disabled}
           width="auto"
           value={prerequisite.flagKey}
-          onChange={(e) => onChange({ flagKey: e.currentTarget.value, variation: 0 })}
+          onChange={(e) =>
+            onChange({ ...prerequisite, flagKey: e.currentTarget.value, variation: 0 })
+          }
           items={[
             ...(sibling === undefined
               ? [{ value: prerequisite.flagKey, label: prerequisite.flagKey || "Choose a flag" }]
@@ -90,7 +92,7 @@ export function PrerequisitesSection({
               ...draft,
               prerequisites: [
                 ...draft.prerequisites,
-                { flagKey: siblings[0]?.key ?? "", variation: 0 },
+                { id: newId(), flagKey: siblings[0]?.key ?? "", variation: 0 },
               ],
             })
           }
@@ -104,9 +106,7 @@ export function PrerequisitesSection({
       </Text>
       {draft.prerequisites.map((p, i) => (
         <PrerequisiteRow
-          // A prerequisite has no id, and two can name one flag while they are edited: the row's place
-          // is its identity, as it is for its DOM id.
-          key={`prerequisite-${String(i)}`}
+          key={p.id}
           index={i}
           prerequisite={p}
           siblings={siblings}
