@@ -6,7 +6,22 @@ import type { Config, Prerequisite, Serve } from "./model.ts";
 import { WEIGHT_TOTAL } from "./model.ts";
 import { formatValues } from "./values.ts";
 
+/**
+ * Every row a person can add, remove or move carries an `id`, so React keeps each row's node with the row
+ * and not with its place. A loaded row's id is its load position, so two loads of one config give equal
+ * drafts (hydration relies on that); a row added in the editor gets `new-<n>`. The id never reaches the
+ * wire, and `isDirty` ignores it.
+ */
+let added = 0;
+
+/** A fresh id for a row added in the editor. A counter, since `crypto.randomUUID` needs a secure context. */
+export function newId(): string {
+  added += 1;
+  return `new-${added}`;
+}
+
 export interface ClauseDraft {
+  id: string;
   op: string;
   attribute: string;
   values: string;
@@ -26,11 +41,13 @@ export type ServeDraft =
   | { kind: "rollout"; entries: RolloutDraft[]; contextKind: string };
 
 export interface RuleDraft {
+  id: string;
   clauses: ClauseDraft[];
   serve: ServeDraft;
 }
 
 export interface TargetDraft {
+  id: string;
   variation: number;
   /** One context key per line. */
   keys: string;
@@ -38,11 +55,15 @@ export interface TargetDraft {
   contextKind?: string;
 }
 
+export interface PrerequisiteDraft extends Prerequisite {
+  id: string;
+}
+
 export interface Draft {
   on: boolean;
   offVariation: number | null;
   targets: TargetDraft[];
-  prerequisites: Prerequisite[];
+  prerequisites: PrerequisiteDraft[];
   rules: RuleDraft[];
   fallthrough: ServeDraft;
 }
@@ -77,16 +98,19 @@ export function toDraft(config: Config, variationCount: number): Draft {
   return {
     on: config.on,
     offVariation: config.offVariation,
-    targets: config.targets.map((t) => ({
+    targets: config.targets.map((t, i) => ({
+      id: `target-${i}`,
       variation: t.variation,
       keys: t.contextKeys.join("\n"),
       ...(t.contextKind === undefined || t.contextKind === "user"
         ? {}
         : { contextKind: t.contextKind }),
     })),
-    prerequisites: config.prerequisites.map((p) => ({ ...p })),
-    rules: config.rules.map((r) => ({
-      clauses: r.clauses.map((c) => ({
+    prerequisites: config.prerequisites.map((p, i) => ({ ...p, id: `prerequisite-${i}` })),
+    rules: config.rules.map((r, i) => ({
+      id: `rule-${i}`,
+      clauses: r.clauses.map((c, j) => ({
+        id: `rule-${i}-clause-${j}`,
         op: c.op,
         attribute: c.attribute,
         values: formatValues(c.values),
@@ -125,11 +149,16 @@ export function switchServe(
 }
 
 export function emptyClause(): ClauseDraft {
-  return { op: "in", attribute: "", values: "", negate: false, contextKind: "" };
+  return { id: newId(), op: "in", attribute: "", values: "", negate: false, contextKind: "" };
+}
+
+/** Row ids only key the rows, so a row removed and typed back in is no change. */
+function withoutIds(key: string, value: unknown): unknown {
+  return key === "id" ? undefined : value;
 }
 
 export function isDirty(a: Draft, b: Draft): boolean {
-  return JSON.stringify(a) !== JSON.stringify(b);
+  return JSON.stringify(a, withoutIds) !== JSON.stringify(b, withoutIds);
 }
 
 export function rolloutTotal(entries: RolloutDraft[]): number {
