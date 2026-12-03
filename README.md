@@ -20,6 +20,7 @@ Every feature, with where it lives in the source: [FEATURES.md](FEATURES.md).
 - [API overview](docs/api.md): the routes and who may call them. The OpenAPI document is [`apps/server/openapi/v1.json`](apps/server/openapi/v1.json).
 - [Getting started](docs/getting-started.md): the parts the quickstart leaves out, including the dashboard.
 - [Self-hosting](docs/self-hosting.md): the server as a container, with backups and upgrades.
+- [Glossary](GLOSSARY.md): the words the code, the docs and the tickets use.
 
 ## Layout
 
