@@ -1,7 +1,7 @@
 import { Button, Card, Cluster, Section, Stack, Text } from "@hackcove/ui-react";
 import { at, under } from "#/targeting/problems";
 import { removeAt, replaceAt, moveBy } from "#/targeting/list";
-import { emptyClause } from "#/targeting/draft";
+import { emptyClause, newId } from "#/targeting/draft";
 import type { RuleDraft } from "#/targeting/draft";
 import type { FieldProblem } from "#/targeting/problems";
 import type { SectionProps } from "./shared";
@@ -91,11 +91,11 @@ function RuleCard({
         <Text tone="muted">If all of these clauses match:</Text>
         {clausesProblem !== undefined && <Text tone="danger">{clausesProblem.message}</Text>}
         {rule.clauses.map((clause, j) => {
-          // A clause has no id of its own: its place in the rule is its identity, as for the DOM id.
+          // The DOM id is positional for labels and tests; the key is the clause's own id.
           const clauseId = `${id}-clause-${j}`;
           return (
             <ClauseRow
-              key={clauseId}
+              key={clause.id}
               id={clauseId}
               clause={clause}
               problems={problems}
@@ -147,7 +147,11 @@ export function RulesSection({ draft, onDraft, problems, flag, disabled }: Secti
               ...draft,
               rules: [
                 ...draft.rules,
-                { clauses: [emptyClause()], serve: { kind: "variation", variation: 0 } },
+                {
+                  id: newId(),
+                  clauses: [emptyClause()],
+                  serve: { kind: "variation", variation: 0 },
+                },
               ],
             })
           }
@@ -164,8 +168,7 @@ export function RulesSection({ draft, onDraft, problems, flag, disabled }: Secti
       )}
       {draft.rules.map((rule, i) => (
         <RuleCard
-          // A rule has no id: its place is its identity, as it is for its DOM id and for the evaluator.
-          key={`rule-${String(i)}`}
+          key={rule.id}
           index={i}
           count={draft.rules.length}
           rule={rule}
