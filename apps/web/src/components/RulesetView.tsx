@@ -14,6 +14,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import type { KindMembers, PastFlag, PastRuleset, PastSegment } from "#/api/types";
 import { describeClause, describeServe, variationLabel } from "#/targeting/describe";
+import { keysByContent } from "#/targeting/list";
 import { stamp } from "./text";
 
 interface Scope {
@@ -23,6 +24,10 @@ interface Scope {
 
 function FlagCard({ flag, scope }: { flag: PastFlag; scope: Scope }) {
   const { config, variations } = flag;
+  // These rows have no ids, and two can be equal, so each is keyed by what it says (one list, one key space).
+  const preKeys = keysByContent(config.prerequisites, (p) => `pre:${JSON.stringify(p)}`);
+  const targetKeys = keysByContent(config.targets, (t) => `target:${JSON.stringify(t)}`);
+  const ruleKeys = keysByContent(config.rules, (r) => `rule:${JSON.stringify(r)}`);
   return (
     <Card
       title={flag.key}
@@ -50,30 +55,23 @@ function FlagCard({ flag, scope }: { flag: PastFlag; scope: Scope }) {
               }.`}
         </Text>
         <BulletList>
-          {config.prerequisites.map((p) => (
-            <BulletItem key={`pre-${p.flagKey}-${p.variation}`}>
+          {config.prerequisites.map((p, i) => (
+            <BulletItem key={preKeys[i]}>
               Prerequisite: {p.flagKey} must serve variation {p.variation}
             </BulletItem>
           ))}
-          {config.targets.map((t, i) => {
-            // Nothing stops two targets sharing a variation and a kind, so the position is the identity.
-            const id = `target-${i}`;
-            return (
-              <BulletItem key={id}>
-                Targets
-                {t.contextKind === undefined || t.contextKind === "user"
-                  ? ""
-                  : ` (${t.contextKind})`}
-                : {t.contextKeys.join(", ") || "no contexts"} get{" "}
-                {variationLabel(t.variation, variations)}
-              </BulletItem>
-            );
-          })}
+          {config.targets.map((t, i) => (
+            <BulletItem key={targetKeys[i]}>
+              Targets
+              {t.contextKind === undefined || t.contextKind === "user" ? "" : ` (${t.contextKind})`}
+              : {t.contextKeys.join(", ") || "no contexts"} get{" "}
+              {variationLabel(t.variation, variations)}
+            </BulletItem>
+          ))}
           {config.rules.map((rule, i) => {
-            // A rule has no id; its position is its identity, and that is how the evaluator reads it.
             const id = `past-rule-${flag.key}-${i}`;
             return (
-              <BulletItem key={id} data-testid={id}>
+              <BulletItem key={ruleKeys[i]} data-testid={id}>
                 Rule {i + 1}: {rule.clauses.map(describeClause).join(" and ") || "always"} →{" "}
                 {describeServe(rule.serve, variations)}
               </BulletItem>
@@ -123,7 +121,7 @@ export function RulesetView({ project, env, hash, flag, ruleset }: Props) {
         title="Flags under a past ruleset"
         description={`${project} · ${env} · first served ${stamp(ruleset.firstServedAt)}`}
       />
-      <Text data-testid="ruleset-hash">
+      <Text data-testid="ruleset-hash" breakWords>
         Hash <code>{hash}</code>
       </Text>
       {flag !== null && (
@@ -161,7 +159,7 @@ export function RulesetNotFound({
   return (
     <Callout tone="warn" title="No ruleset found for that hash" data-testid="ruleset-not-found">
       <Stack gap="xs">
-        <Text>
+        <Text breakWords>
           {message} Looked up: <code>{hash}</code> in {env} of {project}.
         </Text>
         <Text>
@@ -179,7 +177,7 @@ export function RulesetNotFound({
 export function RulesetNeedsScope({ hash }: { hash: string }) {
   return (
     <Callout tone="info" title="Which project and environment?" data-testid="ruleset-needs-scope">
-      <Text>
+      <Text breakWords>
         A hash belongs to one environment, so this page needs <code>?project=</code> and{" "}
         <code>&amp;env=</code> in its address (a trace carries both). Without them there is nothing
         to look <code>{hash}</code> up in.

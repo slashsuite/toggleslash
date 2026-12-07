@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 import toggleslash
+from support import FakeServer, flag_json, reply, ruleset_json
 from toggleslash import ErrorCode, ReasonKind
 from toggleslash._overrides import json_equal, override_name, parse_override, read_overrides
 
@@ -137,6 +138,25 @@ class Clients(unittest.TestCase):
 
         with client(env={"TGL_FLAG_CHECKOUT": "false"}, on_warning=boom) as made:
             self.assertIs(made.variation("checkout", {"key": "u"}, True), False)
+
+
+class ReadyClients(unittest.TestCase):
+    def test_a_ready_client_reports_the_first_equal_variation_of_an_override(self) -> None:
+        server = FakeServer()
+        self.addCleanup(server.stop)
+        flags = (flag_json("plan", [False, "x", "x"]), flag_json("theme", ["a", "b"]))
+        server.on("GET", "/sdk/v1/ruleset", reply(200, ruleset_json(*flags), ETag='"v1"'))
+        env = {"TGL_FLAG_PLAN": "x", "TGL_FLAG_THEME": "c"}
+        with toggleslash.create(
+            url=server.url, sdk_key="k", stream=False, env=env, on_warning=lambda _m: None
+        ) as made:
+            self.assertTrue(made.ready())
+            equal = made.variation_detail("plan", {"key": "u"}, "fallback")
+            unequal = made.variation_detail("theme", {"key": "u"}, "fallback")
+        self.assertEqual((equal.value, equal.variation_index), ("x", 1))
+        self.assertEqual(equal.reason.kind, ReasonKind.OVERRIDE)
+        self.assertEqual((unequal.value, unequal.variation_index), ("c", None))
+        self.assertEqual(unequal.reason.kind, ReasonKind.OVERRIDE)
 
 
 if __name__ == "__main__":
