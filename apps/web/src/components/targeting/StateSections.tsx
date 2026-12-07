@@ -12,7 +12,7 @@ import {
   Textarea,
 } from "@hackcove/ui-react";
 import { at, under } from "#/targeting/problems";
-import type { TargetDraft } from "#/targeting/draft";
+import { newId, type TargetDraft } from "#/targeting/draft";
 import { removeAt, replaceAt } from "#/targeting/list";
 import { VARIATION_LABEL, type SectionProps } from "./shared";
 
@@ -59,6 +59,7 @@ export function TargetsSection({ draft, onDraft, problems, flag, disabled }: Sec
         const index = draft.targets.findIndex(
           (t) => t.variation === variation && t.contextKind === undefined,
         );
+        const existing = draft.targets[index];
         const error = index < 0 ? undefined : under(problems, `targets[${index}]`)[0]?.message;
         // A flag's variations are fixed while its targeting is edited, so the row's DOM id is its identity.
         const id = `targets-${variation}`;
@@ -74,19 +75,22 @@ export function TargetsSection({ draft, onDraft, problems, flag, disabled }: Sec
               data-testid={id}
               disabled={disabled}
               rows={3}
-              value={index < 0 ? "" : (draft.targets[index]?.keys ?? "")}
+              value={existing?.keys ?? ""}
               onChange={(e) => {
                 const keys = e.currentTarget.value;
-                if (index >= 0) {
+                if (existing !== undefined) {
                   onDraft({
                     ...draft,
                     targets:
                       keys === ""
                         ? removeAt(draft.targets, index)
-                        : replaceAt(draft.targets, index, { variation, keys }),
+                        : replaceAt(draft.targets, index, { ...existing, keys }),
                   });
                 } else if (keys !== "") {
-                  onDraft({ ...draft, targets: [...draft.targets, { variation, keys }] });
+                  onDraft({
+                    ...draft,
+                    targets: [...draft.targets, { id: newId(), variation, keys }],
+                  });
                 }
               }}
             />
@@ -110,7 +114,10 @@ function AddOtherTarget({
   disabled,
 }: Pick<SectionProps, "draft" | "onDraft" | "disabled">) {
   const add = () =>
-    onDraft({ ...draft, targets: [...draft.targets, { variation: 0, contextKind: "", keys: "" }] });
+    onDraft({
+      ...draft,
+      targets: [...draft.targets, { id: newId(), variation: 0, contextKind: "", keys: "" }],
+    });
   return (
     <div>
       <Button
@@ -137,7 +144,7 @@ function OtherKindTargets({ draft, onDraft, problems, flag, disabled }: SectionP
         const change = (next: Partial<TargetDraft>) =>
           onDraft({ ...draft, targets: replaceAt(draft.targets, index, { ...target, ...next }) });
         return (
-          <Stack key={id} gap="xs">
+          <Stack key={target.id} gap="xs">
             <Cluster gap="xs" align="start">
               <Field label="Serve" htmlFor={`${id}-variation`}>
                 <Select

@@ -27,7 +27,7 @@ beforeEach(() => {
   save.mockReset();
 });
 
-async function editor() {
+async function editor(config: Config = checkoutConfig) {
   const onSaved = vi.fn<() => Promise<void>>(async () => {});
   const onConflict = vi.fn<() => void>();
   const page = await render(
@@ -35,7 +35,7 @@ async function editor() {
       project={shop}
       environment={production}
       flag={checkout}
-      config={checkoutConfig}
+      config={config}
       siblings={[]}
       onSaved={onSaved}
       onConflict={onConflict}
@@ -144,4 +144,35 @@ test("a version conflict keeps the typing, says to reload, and refuses again", a
   expect(valueOf(values)).toBe("NL, DE, BE, FR");
   expect(page.getByText("Someone else changed this flag")).toBeTruthy();
   expect(onSaved).not.toHaveBeenCalled();
+});
+
+describe("a rule keeps its node when the rules around it change", () => {
+  const twoRules: Config = {
+    ...checkoutConfig,
+    rules: [
+      ...checkoutConfig.rules,
+      {
+        clauses: [{ op: "in", attribute: "plan", values: ["pro"], negate: false }],
+        serve: { kind: "variation", variation: 0 },
+      },
+    ],
+  };
+
+  test("removing the first rule leaves the second rule's node in place, now first", async () => {
+    const { page, user } = await editor(twoRules);
+    const second = page.getByTestId("rule-1");
+    await user.click(page.getByTestId("rule-0-remove"));
+    expect(second.isConnected).toBe(true);
+    expect(second.dataset["testid"]).toBe("rule-0");
+    expect(valueOf(within(second).getByRole("textbox", { name: "Attribute" }))).toBe("plan");
+  });
+
+  test("moving the second rule up takes its node with it", async () => {
+    const { page, user } = await editor(twoRules);
+    const second = page.getByTestId("rule-1");
+    await user.click(within(second).getByRole("button", { name: "Move up" }));
+    expect(second.isConnected).toBe(true);
+    expect(second.dataset["testid"]).toBe("rule-0");
+    expect(valueOf(within(second).getByRole("textbox", { name: "Attribute" }))).toBe("plan");
+  });
 });
