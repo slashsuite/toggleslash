@@ -45,6 +45,13 @@ describe("a config read and saved with no edit", () => {
     expect(roundTrip(withKinds)).toEqual(withKinds);
   });
 
+  test("sends no row id", () => {
+    const body = { ...withKinds, prerequisites: [{ flagKey: "base", variation: 0 }] };
+    const sent = roundTrip(body);
+    expect(sent).toEqual(body);
+    expect(JSON.stringify(sent)).not.toContain('"id"');
+  });
+
   test("a config with no kinds sends exactly today's body", () => {
     const plain = {
       ...withKinds,
