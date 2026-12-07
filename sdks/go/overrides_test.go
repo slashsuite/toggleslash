@@ -1,6 +1,8 @@
 package toggleslash
 
 import (
+	"context"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -175,5 +177,30 @@ func TestIndexOfFindsTheFirstEqualVariationOfAReadyFlag(t *testing.T) {
 	}
 	if index := ruleset.IndexOf("missing", jsonval.Number(1)); index != nil {
 		t.Fatal("a missing flag has an index")
+	}
+}
+
+func TestAReadyClientReportsTheFirstEqualVariationOfAnOverride(t *testing.T) {
+	fake := newFakeServer(t)
+	plan := flagSpec{key: "plan", version: 2, variations: `[false, "x", "x"]`}.json()
+	theme := flagSpec{key: "theme", version: 1, variations: `["a", "b"]`}.json()
+	fake.ruleset = func(w http.ResponseWriter, r *http.Request, body []byte) {
+		w.Header().Set("ETag", `"v1"`)
+		_, _ = w.Write([]byte(rulesetOf(plan, theme)))
+	}
+	opts := clockOptions(fake, newFakeClock())
+	opts.Env = map[string]string{"TGL_FLAG_PLAN": "x", "TGL_FLAG_THEME": "c"}
+	opts.OnWarning = silent
+	client := newClient(t, opts)
+	if !client.Ready(context.Background()) {
+		t.Fatal("Ready = false, want true")
+	}
+	equal := client.StringVariationDetail("plan", userContext("u"), "fallback")
+	if equal.Value != "x" || equal.Reason.Kind != ReasonOverride || equal.VariationIndex == nil || *equal.VariationIndex != 1 {
+		t.Fatalf("plan = %+v, want x at index 1 with reason OVERRIDE", equal)
+	}
+	unequal := client.StringVariationDetail("theme", userContext("u"), "fallback")
+	if unequal.Value != "c" || unequal.Reason.Kind != ReasonOverride || unequal.VariationIndex != nil {
+		t.Fatalf("theme = %+v, want c with no index and reason OVERRIDE", unequal)
 	}
 }

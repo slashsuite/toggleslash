@@ -100,6 +100,7 @@ describe("toDraft and toWire", () => {
   test("a segment clause sends no attribute and a negate only when set", () => {
     const draft = toDraft(config, 2);
     draft.rules[0]?.clauses.push({
+      id: "added",
       op: "segmentMatch",
       attribute: "",
       values: "beta",
@@ -115,6 +116,7 @@ describe("toDraft and toWire", () => {
   test("segment keys stay strings, so 007 is not 7", () => {
     const draft = toDraft(config, 2);
     draft.rules[0]?.clauses.push({
+      id: "added",
       op: "segmentMatch",
       attribute: "",
       values: "007, true",
@@ -129,13 +131,21 @@ describe("toDraft and toWire", () => {
     const draft = toDraft(config, 2);
     draft.rules[0]?.clauses.push(
       {
+        id: "added",
         op: "semverGte",
         attribute: "appVersion",
         values: "2.1, 1.2.3",
         negate: false,
         contextKind: "",
       },
-      { op: "gte", attribute: "age", values: "2.1, 1.2.3", negate: false, contextKind: "" },
+      {
+        id: "added-2",
+        op: "gte",
+        attribute: "age",
+        values: "2.1, 1.2.3",
+        negate: false,
+        contextKind: "",
+      },
     );
     const sent = toWire(draft);
     if (!sent.ok) throw new Error("fixture");
@@ -146,6 +156,7 @@ describe("toDraft and toWire", () => {
   test("a number typed under matches is sent as a string", () => {
     const draft = toDraft(config, 2);
     draft.rules[0]?.clauses.push({
+      id: "added",
       op: "matches",
       attribute: "email",
       values: "42, true",
@@ -161,6 +172,7 @@ describe("toDraft and toWire", () => {
   test("a date typed under before goes out as one string, and a bare number as a number", () => {
     const draft = toDraft(config, 2);
     draft.rules[0]?.clauses.push({
+      id: "added",
       op: "before",
       attribute: "signedUp",
       values: "2026-01-01T00:00:00Z, 1767225600000",
@@ -268,8 +280,13 @@ describe("isDirty, rolloutTotal, emptyClause", () => {
       ]),
     ).toBe(40_000);
   });
-  test("a new clause is an empty `in`", () => {
-    expect(emptyClause()).toEqual({
+  test("a new clause is an empty `in` with an id of its own", () => {
+    const other = emptyClause();
+    const clause = emptyClause();
+    expect(clause.id).toMatch(/^new-\d+$/);
+    expect(clause.id).not.toBe(other.id);
+    expect(clause).toEqual({
+      id: clause.id,
       op: "in",
       attribute: "",
       values: "",
