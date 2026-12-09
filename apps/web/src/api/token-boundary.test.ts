@@ -82,13 +82,9 @@ function source(file: string): string {
   return readFileSync(join(SRC, file), "utf8");
 }
 
-function isNonTestSource(file: string): boolean {
-  return /\.(ts|tsx)$/.test(file) && !/\.test\./.test(file);
-}
-
 function namesAdminToken(file: string): boolean {
   return (
-    isNonTestSource(file) &&
+    isCode(file) &&
     /\[?["']?TOGGLESLASH_ADMIN_TOKEN/.test(source(file)) &&
     !file.startsWith("routes/") &&
     file !== "components/Shell.tsx"
@@ -97,7 +93,7 @@ function namesAdminToken(file: string): boolean {
 
 function namesSignInSecret(file: string): boolean {
   return (
-    isNonTestSource(file) &&
+    isCode(file) &&
     /TOGGLESLASH_(OPERATOR_PASSWORD|SESSION_SECRET)|\.sessionSecret|authSecrets/.test(source(file))
   );
 }

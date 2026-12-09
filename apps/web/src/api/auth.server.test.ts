@@ -20,7 +20,6 @@ const SECRET = "s".repeat(32);
 const PASSWORD = "correct horse battery";
 const secrets = { password: PASSWORD, sessionSecret: SECRET };
 
-/** Another character in place of this one. */
 function swapped(character: string): string {
   return character === "0" ? "1" : "0";
 }

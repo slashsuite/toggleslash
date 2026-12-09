@@ -77,9 +77,6 @@ describe("parseKindKeys", () => {
       entries: [{ contextKind: "org", values: ["acme, globex"] }],
     });
   });
-  test("a line with no colon is a failure", () => {
-    expect(parseKindKeys("org:a\nacme")).toMatchObject({ ok: false });
-  });
   test.each([
     ["org:a\nacme", "Line 2"],
     ["org:", "Line 1"],
