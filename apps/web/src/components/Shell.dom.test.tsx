@@ -1,4 +1,4 @@
-import { within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { signOut } from "#/api/session";
 import type { FailureKind } from "#/api/types";
@@ -21,21 +21,22 @@ test.each<[FailureKind, string, RegExp]>([
   const page = await render(
     <ServerDown failure={{ kind, message: "the detail" }} onRetry={onRetry} />,
   );
-  expect(page.getByRole("heading", { name: title })).toBeTruthy();
-  expect(page.getByText(help)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: title })).toBeTruthy();
+  expect(screen.getByText(help)).toBeTruthy();
   // The detail is in a code block, whose text the kit splits up.
-  expect(page.container.textContent).toContain("the detail");
-  await page.user.click(page.getByRole("button", { name: /try again/i }));
+  expect(screen.getByRole("figure").textContent).toContain("the detail");
+  await page.user.click(screen.getByRole("button", { name: /try again/i }));
   expect(onRetry).toHaveBeenCalledOnce();
 });
 
 test("every section link carries the project and environment along", async () => {
-  const page = await render(
+  await render(
     <Shell active="audit" project="shop" env="staging">
       <p>page</p>
     </Shell>,
   );
-  const nav = within(page.getAllByRole("navigation", { name: "Sections" })[0] ?? document.body);
+  const [sections] = screen.getAllByRole("navigation", { name: "Sections" });
+  const nav = within(sections!);
   for (const [label, path] of [
     ["Flags", "/"],
     ["Environments", "/environments"],
@@ -50,13 +51,14 @@ test("every section link carries the project and environment along", async () =>
 });
 
 test("only the current section is marked current, on that section's own URL", async () => {
-  const page = await render(
+  await render(
     <Shell active="audit" project="shop" env="staging">
       <p>page</p>
     </Shell>,
     { url: "/audit?project=shop&env=staging" },
   );
-  const nav = within(page.getAllByRole("navigation", { name: "Sections" })[0] ?? document.body);
+  const [sections] = screen.getAllByRole("navigation", { name: "Sections" });
+  const nav = within(sections!);
   const current = nav
     .getAllByRole("link")
     .filter((link) => link.getAttribute("aria-current") === "page")

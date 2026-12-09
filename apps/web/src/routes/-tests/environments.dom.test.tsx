@@ -1,4 +1,4 @@
-import { within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   createEnvironment,
@@ -34,14 +34,14 @@ beforeEach(() => {
 
 async function environments() {
   const page = await render(PAGE, { url: URL });
-  return { page, user: page.user };
+  return { user: page.user };
 }
 
 describe("creating an environment", () => {
   test("a bad key is refused before asking, and a duplicate shows the server's refusal", async () => {
-    const { page, user } = await environments();
-    await user.click(page.getByRole("button", { name: "New environment" }));
-    const dialog = within(page.getByRole("dialog", { name: "New environment" }));
+    const { user } = await environments();
+    await user.click(screen.getByRole("button", { name: "New environment" }));
+    const dialog = within(screen.getByRole("dialog", { name: "New environment" }));
     await user.type(dialog.getByRole("textbox", { name: "Name" }), "Prod again");
     const key = dialog.getByRole("textbox", { name: /^Key/ });
     await user.type(key, "Bad Key");
@@ -68,9 +68,9 @@ describe("creating an environment", () => {
 });
 
 test("a blank name is refused before any request, and Cancel keeps the old one", async () => {
-  const { page, user } = await environments();
-  await user.click(page.getByRole("button", { name: "Rename staging" }));
-  const dialog = within(page.getByRole("dialog", { name: "Rename Staging" }));
+  const { user } = await environments();
+  await user.click(screen.getByRole("button", { name: "Rename staging" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Rename Staging" }));
   const name = dialog.getByRole("textbox", { name: "Name" });
   await user.clear(name);
   await user.type(name, "   ");
@@ -79,18 +79,18 @@ test("a blank name is refused before any request, and Cancel keeps the old one",
   expect(renameEnvironment).not.toHaveBeenCalled();
 
   await user.click(dialog.getByRole("button", { name: "Cancel" }));
-  expect(page.queryByRole("dialog")).toBeNull();
-  expect(page.getByRole("row", { name: /^Staging staging/ })).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("row", { name: /^Staging staging/ })).toBeTruthy();
 });
 
 describe("deleting an environment", () => {
   test("Cancel keeps the environment and deletes nothing", async () => {
-    const { page, user } = await environments();
-    await user.click(page.getByRole("button", { name: "Delete staging" }));
-    const dialog = within(page.getByRole("dialog", { name: "Delete staging?" }));
+    const { user } = await environments();
+    await user.click(screen.getByRole("button", { name: "Delete staging" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Delete staging?" }));
     await user.click(dialog.getByRole("button", { name: "Cancel" }));
-    expect(page.queryByRole("dialog")).toBeNull();
-    expect(page.getByRole("row", { name: /^Staging staging/ })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("row", { name: /^Staging staging/ })).toBeTruthy();
     expect(deleteEnvironment).not.toHaveBeenCalled();
   });
 
@@ -104,35 +104,35 @@ describe("deleting an environment", () => {
       },
       conflict: true,
     });
-    const { page, user } = await environments();
-    await user.click(page.getByRole("button", { name: "Delete production" }));
-    const dialog = within(page.getByRole("dialog", { name: "Delete production?" }));
+    const { user } = await environments();
+    await user.click(screen.getByRole("button", { name: "Delete production" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Delete production?" }));
     await user.click(dialog.getByRole("button", { name: "Delete" }));
-    expect(await page.findByText(/still has 1 SDK key that is not revoked/)).toBeTruthy();
-    expect(page.getByRole("row", { name: /^Production production/ })).toBeTruthy();
+    expect(await screen.findByText(/still has 1 SDK key that is not revoked/)).toBeTruthy();
+    expect(screen.getByRole("row", { name: /^Production production/ })).toBeTruthy();
   });
 });
 
 describe("the signing key and secure mode", () => {
   test("Cancel on the confirm makes no key", async () => {
-    const { page, user } = await environments();
-    await user.click(page.getByRole("button", { name: "Signing key for staging" }));
-    const dialog = page.getByRole("dialog", { name: "Make a signing key for Staging?" });
+    const { user } = await environments();
+    await user.click(screen.getByRole("button", { name: "Signing key for staging" }));
+    const dialog = screen.getByRole("dialog", { name: "Make a signing key for Staging?" });
     expect(dialog.textContent).toContain("every signature made with the old key stops working");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(page.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(createSigningKey).not.toHaveBeenCalled();
-    expect(page.getByRole("row", { name: /^Staging staging/ }).textContent).toContain(
+    expect(screen.getByRole("row", { name: /^Staging staging/ }).textContent).toContain(
       "No signing key",
     );
   });
 
   test("the switch is off and disabled, and says why, until there is a key", async () => {
-    const { page } = await environments();
-    const toggle = page.getByRole("switch", { name: "Secure mode for staging" });
+    await environments();
+    const toggle = screen.getByRole("switch", { name: "Secure mode for staging" });
     expect(isDisabled(toggle)).toBe(true);
     expect(toggle.getAttribute("aria-checked")).toBe("false");
-    expect(page.getByRole("row", { name: /^Staging staging/ }).textContent).toContain(
+    expect(screen.getByRole("row", { name: /^Staging staging/ }).textContent).toContain(
       "Make a signing key first.",
     );
   });
@@ -144,9 +144,9 @@ describe("the signing key and secure mode", () => {
         answer = resolve;
       }),
     );
-    const { page, user } = await environments();
-    await user.click(page.getByRole("button", { name: "Signing key for staging" }));
-    const dialog = page.getByRole("dialog", { name: "Make a signing key for Staging?" });
+    const { user } = await environments();
+    await user.click(screen.getByRole("button", { name: "Signing key for staging" }));
+    const dialog = screen.getByRole("dialog", { name: "Make a signing key for Staging?" });
     await user.click(within(dialog).getByRole("button", { name: "Make key" }));
     // Escape on the native <dialog> needs a real browser; e2e/environments.spec.ts presses it.
     expect(isDisabled(within(dialog).getByRole("button", { name: "Cancel" }))).toBe(true);
@@ -159,7 +159,7 @@ describe("the signing key and secure mode", () => {
         createdAt: "2026-11-15T09:00:00Z",
       },
     });
-    const shown = await page.findByRole("dialog", { name: "Signing key for Staging" });
+    const shown = await screen.findByRole("dialog", { name: "Signing key for Staging" });
     expect(shown.textContent).toContain("BEGIN PRIVATE KEY");
   });
 });

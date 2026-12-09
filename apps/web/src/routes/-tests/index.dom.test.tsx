@@ -1,4 +1,4 @@
-import { within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   archiveFlag,
@@ -37,19 +37,19 @@ test("a server that is down is a page with a way to try again, and it comes back
   });
   const page = await render(PAGE);
   const down = { name: "The ToggleSlash server is not reachable" };
-  expect(page.getByRole("heading", down)).toBeTruthy();
-  expect(page.queryByRole("table")).toBeNull();
+  expect(screen.getByRole("heading", down)).toBeTruthy();
+  expect(screen.queryByRole("table")).toBeNull();
 
   load.mockResolvedValue(dashboard());
-  await page.user.click(page.getByRole("button", { name: /try again/i }));
-  expect(await page.findByRole("button", { name: "Checkout v2 in Production" })).toBeTruthy();
-  expect(page.queryByRole("heading", down)).toBeNull();
+  await page.user.click(screen.getByRole("button", { name: /try again/i }));
+  expect(await screen.findByRole("button", { name: "Checkout v2 in Production" })).toBeTruthy();
+  expect(screen.queryByRole("heading", down)).toBeNull();
 });
 
 test("a stale toggle says so and shows what the server has", async () => {
   load.mockResolvedValue(dashboard());
   const page = await render(PAGE);
-  const toggle = page.getByRole("button", { name: "Dark mode in Production" });
+  const toggle = screen.getByRole("button", { name: "Dark mode in Production" });
   expect(toggle.textContent).toBe("Off");
 
   // Someone else turned it on after this page loaded: the toggle is refused, and the list reloads.
@@ -63,8 +63,8 @@ test("a stale toggle says so and shows what the server has", async () => {
     dashboard([checkout, row("dark-mode", "Dark mode", { on: true, version: 2 })]),
   );
   await page.user.click(toggle);
-  expect(await page.findByText("The flag changed since you loaded it.")).toBeTruthy();
-  expect(page.getByRole("button", { name: "Dark mode in Production" }).textContent).toBe("On");
+  expect(await screen.findByText("The flag changed since you loaded it.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Dark mode in Production" }).textContent).toBe("On");
   expect(toggleFlag).toHaveBeenCalledWith({
     data: { project: "shop", env: "production", flag: "dark-mode", on: true, version: 1 },
   });
@@ -73,32 +73,32 @@ test("a stale toggle says so and shows what the server has", async () => {
 test("a search that matches nothing says so, and clearing it brings the list back", async () => {
   load.mockResolvedValue(dashboard());
   const page = await render(PAGE);
-  const search = page.getByRole("searchbox", { name: "Search flags" });
+  const search = screen.getByRole("searchbox", { name: "Search flags" });
   await page.user.type(search, "nothing-like-this");
-  expect(page.getByText("No flags match")).toBeTruthy();
-  expect(page.queryByRole("table")).toBeNull();
+  expect(screen.getByText("No flags match")).toBeTruthy();
+  expect(screen.queryByRole("table")).toBeNull();
   await page.user.clear(search);
-  expect(page.getByRole("button", { name: "Dark mode in Production" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Dark mode in Production" })).toBeTruthy();
 });
 
 test("a project with no flags offers to create the first", async () => {
   load.mockResolvedValue(dashboard([]));
   const page = await render(PAGE);
-  expect(page.getByText("No flags yet")).toBeTruthy();
-  await page.user.click(page.getByRole("button", { name: "Create the first flag" }));
-  expect(page.getByRole("dialog", { name: "New flag" })).toBeTruthy();
+  expect(screen.getByText("No flags yet")).toBeTruthy();
+  await page.user.click(screen.getByRole("button", { name: "Create the first flag" }));
+  expect(screen.getByRole("dialog", { name: "New flag" })).toBeTruthy();
 });
 
 /** Opens New flag, types a name (when given) and a key, and submits. */
 async function newFlag(name: string, key: string) {
   load.mockResolvedValue(dashboard());
   const page = await render(PAGE);
-  await page.user.click(page.getByRole("button", { name: "New flag" }));
-  const dialog = within(page.getByRole("dialog", { name: "New flag" }));
+  await page.user.click(screen.getByRole("button", { name: "New flag" }));
+  const dialog = within(screen.getByRole("dialog", { name: "New flag" }));
   if (name !== "") await page.user.type(dialog.getByRole("textbox", { name: "Name" }), name);
   await page.user.type(dialog.getByRole("textbox", { name: /^Key/ }), key);
   await page.user.click(dialog.getByRole("button", { name: "Create flag" }));
-  return { page, dialog };
+  return { dialog };
 }
 
 describe("creating a flag", () => {
@@ -122,22 +122,22 @@ describe("creating a flag", () => {
       failure: { kind: "error", message: "A flag with key dark-mode already exists." },
       conflict: true,
     });
-    const { page, dialog } = await newFlag("Again", "dark-mode");
+    const { dialog } = await newFlag("Again", "dark-mode");
     expect((await dialog.findByRole("alert")).textContent).toBe(
       "A flag with key dark-mode already exists.",
     );
-    expect(page.getByRole("dialog", { name: "New flag" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "New flag" })).toBeTruthy();
   });
 });
 
 test("Cancel on the archive question keeps the flag and archives nothing", async () => {
   load.mockResolvedValue(dashboard());
   const page = await render(PAGE);
-  await page.user.click(page.getByRole("button", { name: "Archive Dark mode" }));
-  const dialog = within(page.getByRole("dialog", { name: "Archive Dark mode?" }));
+  await page.user.click(screen.getByRole("button", { name: "Archive Dark mode" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Archive Dark mode?" }));
   await page.user.click(dialog.getByRole("button", { name: "Cancel" }));
-  expect(page.queryByRole("dialog")).toBeNull();
-  expect(page.getByRole("button", { name: "Dark mode in Production" })).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "Dark mode in Production" })).toBeTruthy();
   expect(archiveFlag).not.toHaveBeenCalled();
 });
 
@@ -154,8 +154,8 @@ describe("the archived view", () => {
       environments: [environment("live", "Live")],
       environment: environment("live", "Live"),
     });
-    const page = await render(PAGE, { url: "/?project=docs&archived=true" });
-    expect(page.getByText("No archived flags in Docs.")).toBeTruthy();
+    await render(PAGE, { url: "/?project=docs&archived=true" });
+    expect(screen.getByText("No archived flags in Docs.")).toBeTruthy();
     expect(load).toHaveBeenCalledWith({
       data: { project: "docs", env: undefined, archived: true },
     });
@@ -164,11 +164,11 @@ describe("the archived view", () => {
   test("Cancel on the delete question keeps the flag and deletes nothing", async () => {
     load.mockResolvedValue(dashboard(archived, true));
     const page = await render(PAGE, { url: "/?archived=true" });
-    await page.user.click(page.getByRole("button", { name: "Delete Old banner" }));
-    const dialog = within(page.getByRole("dialog", { name: "Delete Old banner?" }));
+    await page.user.click(screen.getByRole("button", { name: "Delete Old banner" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Delete Old banner?" }));
     await page.user.click(dialog.getByRole("button", { name: "Cancel" }));
-    expect(page.queryByRole("dialog")).toBeNull();
-    expect(page.getByRole("button", { name: "Restore Old banner" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Restore Old banner" })).toBeTruthy();
     expect(deleteFlag).not.toHaveBeenCalled();
   });
 
@@ -183,10 +183,10 @@ describe("the archived view", () => {
       conflict: true,
     });
     const page = await render(PAGE, { url: "/?archived=true" });
-    await page.user.click(page.getByRole("button", { name: "Delete Legacy cart" }));
-    const dialog = within(page.getByRole("dialog", { name: "Delete Legacy cart?" }));
+    await page.user.click(screen.getByRole("button", { name: "Delete Legacy cart" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Delete Legacy cart?" }));
     await page.user.click(dialog.getByRole("button", { name: "Delete" }));
-    expect(await page.findByText(/is a prerequisite of "search-boost"/)).toBeTruthy();
-    expect(page.getByRole("button", { name: "Restore Legacy cart" })).toBeTruthy();
+    expect(await screen.findByText(/is a prerequisite of "search-boost"/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Restore Legacy cart" })).toBeTruthy();
   });
 });

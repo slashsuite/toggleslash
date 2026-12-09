@@ -1,4 +1,4 @@
-import { within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { createKey, loadKeys, revokeKey } from "#/api/operator";
 import { signOut } from "#/api/session";
@@ -24,11 +24,11 @@ beforeEach(() => {
 });
 
 test("lists each key by its prefix, and only an active one can be revoked", async () => {
-  const page = await render(PAGE, { url: URL });
-  const active = page.getByRole("row", { name: /^Backend/ });
+  await render(PAGE, { url: URL });
+  const active = screen.getByRole("row", { name: /^Backend/ });
   expect(active.textContent).toContain("tgl_srv_a1b2c3d1");
   expect(within(active).getByRole("button", { name: "Revoke Backend" })).toBeTruthy();
-  const revoked = page.getByRole("row", { name: /^Old laptop/ });
+  const revoked = screen.getByRole("row", { name: /^Old laptop/ });
   expect(revoked.textContent).toContain("revoked");
   expect(within(revoked).queryByRole("button", { name: /Revoke/ })).toBeNull();
 });
@@ -36,15 +36,15 @@ test("lists each key by its prefix, and only an active one can be revoked", asyn
 test("an environment with no keys offers to create the first", async () => {
   vi.mocked(loadKeys).mockResolvedValue({ ...scope(), keys: [] });
   const page = await render(PAGE, { url: URL });
-  expect(page.getByText("No keys yet")).toBeTruthy();
-  await page.user.click(page.getByRole("button", { name: "Create the first key" }));
-  expect(page.getByRole("dialog", { name: "New SDK key" })).toBeTruthy();
+  expect(screen.getByText("No keys yet")).toBeTruthy();
+  await page.user.click(screen.getByRole("button", { name: "Create the first key" }));
+  expect(screen.getByRole("dialog", { name: "New SDK key" })).toBeTruthy();
 });
 
 test("a key needs a name before it is asked for", async () => {
   const page = await render(PAGE, { url: URL });
-  await page.user.click(page.getByRole("button", { name: "New key" }));
-  const dialog = within(page.getByRole("dialog", { name: "New SDK key" }));
+  await page.user.click(screen.getByRole("button", { name: "New key" }));
+  const dialog = within(screen.getByRole("dialog", { name: "New SDK key" }));
   await page.user.click(dialog.getByRole("button", { name: "Create key" }));
   expect(dialog.getByRole("alert").textContent).toBe(
     "Give the key a name, so you can tell it from the others later.",
@@ -61,26 +61,27 @@ test("dismissing a new key's secret removes it from the page", async () => {
     },
   });
   const page = await render(PAGE, { url: URL });
-  await page.user.click(page.getByRole("button", { name: "New key" }));
-  const dialog = within(page.getByRole("dialog", { name: "New SDK key" }));
+  await page.user.click(screen.getByRole("button", { name: "New key" }));
+  const dialog = within(screen.getByRole("dialog", { name: "New SDK key" }));
   await page.user.type(dialog.getByRole("textbox", { name: "Name" }), "Browser");
   await page.user.selectOptions(dialog.getByRole("combobox", { name: "Kind" }), "client");
   await page.user.click(dialog.getByRole("button", { name: "Create key" }));
   expect(createKey).toHaveBeenCalledWith({
     data: { project: "shop", env: "production", name: "Browser", kind: "client" },
   });
-  expect(await page.findByText("tgl_cli_00000001SECRETPART")).toBeTruthy();
+  expect(await screen.findByText("tgl_cli_00000001SECRETPART")).toBeTruthy();
 
-  await page.user.click(page.getByRole("button", { name: "I have copied it" }));
-  expect(page.container.textContent).not.toContain("SECRETPART");
+  await page.user.click(screen.getByRole("button", { name: "I have copied it" }));
+  // The whole page's text: a secret split across nodes would slip past a text query.
+  expect(document.body.textContent).not.toContain("SECRETPART");
 });
 
 test("Cancel on the revoke question keeps the key and revokes nothing", async () => {
   const page = await render(PAGE, { url: URL });
-  await page.user.click(page.getByRole("button", { name: "Revoke Backend" }));
-  const dialog = within(page.getByRole("dialog", { name: "Revoke Backend?" }));
+  await page.user.click(screen.getByRole("button", { name: "Revoke Backend" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Revoke Backend?" }));
   await page.user.click(dialog.getByRole("button", { name: "Cancel" }));
-  expect(page.queryByRole("dialog")).toBeNull();
-  expect(page.getByRole("button", { name: "Revoke Backend" })).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: "Revoke Backend" })).toBeTruthy();
   expect(revokeKey).not.toHaveBeenCalled();
 });

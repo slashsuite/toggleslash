@@ -1,3 +1,4 @@
+import { screen } from "@testing-library/react";
 import { getGlobalStartContext } from "@tanstack/react-start";
 import { beforeEach, expect, test, vi } from "vitest";
 import { render } from "#/test/render";
@@ -25,18 +26,18 @@ beforeEach(() => {
 
 test("plain http on another host says why and shows no form", async () => {
   withContext({ configProblems: [], insecureOrigin: true });
-  const page = await render(PAGE, { url: URL });
-  expect(page.getByTestId("sign-in-insecure")).toBeTruthy();
-  expect(page.getByText("Sign-in needs a secure address")).toBeTruthy();
-  expect(page.queryByTestId("sign-in-submit")).toBeNull();
-  expect(page.queryByLabelText("Password")).toBeNull();
+  await render(PAGE, { url: URL });
+  expect(screen.getByText("Signing in cannot work over plain http")).toBeTruthy();
+  expect(screen.getByText("Sign-in needs a secure address")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+  expect(screen.queryByLabelText("Password")).toBeNull();
 });
 
 test("a secure origin shows the form", async () => {
   withContext({ configProblems: [], insecureOrigin: false });
-  const page = await render(PAGE, { url: URL });
-  expect(page.getByTestId("sign-in-submit")).toBeTruthy();
-  expect(page.queryByTestId("sign-in-insecure")).toBeNull();
+  await render(PAGE, { url: URL });
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+  expect(screen.queryByText("Signing in cannot work over plain http")).toBeNull();
 });
 
 test("missing configuration is named first, even over plain http", async () => {
@@ -44,14 +45,14 @@ test("missing configuration is named first, even over plain http", async () => {
     configProblems: [{ variable: "TOGGLESLASH_SESSION_SECRET", minimumLength: 32 }],
     insecureOrigin: true,
   });
-  const page = await render(PAGE, { url: URL });
-  expect(page.getByTestId("sign-in-unconfigured")).toBeTruthy();
-  expect(page.queryByTestId("sign-in-insecure")).toBeNull();
+  await render(PAGE, { url: URL });
+  expect(screen.getByText("Nobody can sign in yet")).toBeTruthy();
+  expect(screen.queryByText("Signing in cannot work over plain http")).toBeNull();
 });
 
 test("a client-side navigation, with no request context, shows the form", async () => {
   withContext(undefined);
-  const page = await render(PAGE, { url: URL });
-  expect(page.getByTestId("sign-in-submit")).toBeTruthy();
-  expect(page.queryByTestId("sign-in-insecure")).toBeNull();
+  await render(PAGE, { url: URL });
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+  expect(screen.queryByText("Signing in cannot work over plain http")).toBeNull();
 });
