@@ -1,12 +1,7 @@
 import { type Page, type Response } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { gotoHydrated } from "./goto.ts";
-
-/** A section link in the dashboard nav. The nav is also in a phone menu, hidden on desktop, so match by role. */
-const section = (page: Page, label: string) =>
-  page
-    .getByRole("navigation", { name: "Sections" })
-    .getByRole("link", { name: label, exact: true });
+import { section } from "./shell.ts";
 
 /** What every answer carries, a redirect included. */
 function expectHeaders(headers: Record<string, string>) {
@@ -95,6 +90,7 @@ test.describe("signed out", () => {
 
 test("a signed-in page, its client assets and a server function carry the headers", async ({
   page,
+  menu,
 }) => {
   const seen = await watchViolations(page);
   const answers: Response[] = [];
@@ -107,6 +103,7 @@ test("a signed-in page, its client assets and a server function carry the header
   const toggle = page.getByRole("button", { name: "Checkout v2 in Production" });
   await toggle.click();
   await expect(toggle).toHaveText("Off");
+  await menu.open();
   await section(page, "SDK keys").click();
   await expect(page).toHaveURL(/\/keys/);
 

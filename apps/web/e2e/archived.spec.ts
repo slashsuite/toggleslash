@@ -17,6 +17,7 @@ test("the list and the detail header show each flag's lifecycle stage", async ({
 
 test("choosing Archived shows the archived flags only, and a reload keeps the view", async ({
   page,
+  menu,
 }) => {
   await gotoHydrated(page, "/");
   await page.getByRole("radio", { name: "Archived" }).click();
@@ -31,6 +32,7 @@ test("choosing Archived shows the archived flags only, and a reload keeps the vi
   await expect(flagRow(page, "Old banner")).toBeVisible();
   await expect(flagRow(page, "Checkout v2")).toHaveCount(0);
 
+  await menu.open();
   await page.getByLabel("Environment").selectOption("staging");
   await expect(page).toHaveURL(/archived=true/);
   await expect(flagRow(page, "Old banner")).toBeVisible();
