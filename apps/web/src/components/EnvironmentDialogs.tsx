@@ -1,5 +1,5 @@
 import { Button, Callout, CodeBlock, Dialog, Field, Input, Stack, Text } from "@hackcove/ui-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { createEnvironment, createSigningKey, renameEnvironment } from "#/api/environments";
 import type { Environment } from "#/api/types";
 import { KEY } from "./text";
@@ -170,6 +170,31 @@ interface SigningKeyProps {
 }
 
 /**
+ * While `busy`, the browser must not close the <dialog> with this id: Escape (the dialog's `cancel`)
+ * and a press on its backdrop each close a native <dialog> without asking React. Both are caught on
+ * the window, in the capture phase, before the dialog or React sees them.
+ */
+function useNoCloseWhile(busy: boolean, dialogId: string) {
+  useEffect(() => {
+    if (!busy) return undefined;
+    const isTheDialog = (event: Event) =>
+      event.target instanceof HTMLDialogElement && event.target.id === dialogId;
+    const blockCancel = (event: Event) => {
+      if (isTheDialog(event)) event.preventDefault();
+    };
+    const blockBackdrop = (event: Event) => {
+      if (isTheDialog(event)) event.stopPropagation();
+    };
+    window.addEventListener("cancel", blockCancel, true);
+    window.addEventListener("click", blockBackdrop, true);
+    return () => {
+      window.removeEventListener("cancel", blockCancel, true);
+      window.removeEventListener("click", blockBackdrop, true);
+    };
+  }, [busy, dialogId]);
+}
+
+/**
  * Makes a signing key after a confirm, then shows its private half. The key lives in this dialog's state
  * only: close the dialog and it is gone, and the server cannot show it again (it keeps the public half).
  */
@@ -177,6 +202,9 @@ export function SigningKeyDialog({ project, environment, onClose, onMade }: Sign
   const [privateKey, setPrivateKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const confirmId = useId();
+
+  useNoCloseWhile(saving, confirmId);
 
   async function make() {
     setSaving(true);
@@ -195,8 +223,10 @@ export function SigningKeyDialog({ project, environment, onClose, onMade }: Sign
   }
 
   if (privateKey !== null) {
+    // Its own key: a fresh <dialog> that opens with showModal(), whatever became of the confirm's.
     return (
       <Dialog
+        key="shown"
         title={`Signing key for ${environment.name}`}
         description="Your application's server signs each context with this key. Keep it in that server's environment, never in a browser or in your code."
         onClose={onClose}
@@ -224,6 +254,8 @@ export function SigningKeyDialog({ project, environment, onClose, onMade }: Sign
   };
   return (
     <Dialog
+      key="confirm"
+      id={confirmId}
       title={`Make a signing key for ${environment.name}?`}
       description="A new key replaces any old one at once, so every signature made with the old key stops working."
       width="sm"

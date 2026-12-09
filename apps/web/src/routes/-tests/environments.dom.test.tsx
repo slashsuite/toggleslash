@@ -161,5 +161,10 @@ describe("the signing key and secure mode", () => {
     });
     const shown = await screen.findByRole("dialog", { name: "Signing key for Staging" });
     expect(shown.textContent).toContain("BEGIN PRIVATE KEY");
+    // A new <dialog>, opened on its own: the confirm's may have been closed by the browser.
+    expect(shown).not.toBe(dialog);
+    // Unmounting the confirm closes its <dialog>; that close must not reach onClose and drop the key.
+    expect(await screen.findByRole("dialog", { name: "Signing key for Staging" })).toBe(shown);
+    expect(shown.isConnected).toBe(true);
   });
 });
