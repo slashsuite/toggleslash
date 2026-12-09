@@ -106,7 +106,7 @@ export default defineConfig({
         {
           name: "phone",
           dependencies: ["setup"],
-          testMatch: /phone-.*\.spec\.ts/,
+          testIgnore: /smoke\.spec\.ts/,
           use: { ...devices["iPhone 15"], browserName: "chromium", storageState: SIGNED_IN_STATE },
         },
       ],

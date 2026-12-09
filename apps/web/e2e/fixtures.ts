@@ -1,5 +1,6 @@
 import { test as base } from "@playwright/test";
 import { API_PORT, PORT, STACK_STEP, STACKS } from "./constants.ts";
+import { openMenu } from "./shell.ts";
 
 /** The stack a test runs on: the preview it browses and the fake API behind it. */
 export interface Stack {
@@ -8,11 +9,16 @@ export interface Stack {
   port: number;
 }
 
+/** The header's controls: `open()` shows the pickers, Sign out and Sections on any device. */
+interface Menu {
+  open: () => Promise<void>;
+}
+
 /**
  * Every spec's `test`: it runs on its worker's own stack (one per parallel index, so no other test
  * uses it at the same time) and starts from fresh fixture data there.
  */
-export const test = base.extend<{ stack: Stack }>({
+export const test = base.extend<{ stack: Stack; menu: Menu }>({
   stack: [
     // Playwright requires a pattern first; browserName only names the run in a failed reset.
     async ({ browserName }, use, testInfo) => {
@@ -34,6 +40,9 @@ export const test = base.extend<{ stack: Stack }>({
   ],
   baseURL: async ({ stack }, use) => {
     await use(stack.origin);
+  },
+  menu: async ({ page, isMobile }, use) => {
+    await use({ open: () => openMenu(page, isMobile) });
   },
 });
 

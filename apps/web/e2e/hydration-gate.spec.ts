@@ -79,11 +79,14 @@ const PAGES: {
 for (const { name, url, controls } of PAGES) {
   test(`${name}: its controls are disabled until React hydrates, then enabled`, async ({
     page,
+    menu,
   }) => {
     const { held, release } = await holdScripts(page);
 
     // The default wait is the load event, which held module scripts block.
     await page.goto(url, { waitUntil: "commit" });
+    // On a phone the header's controls are in the Menu, a native <details> that opens with no script.
+    await menu.open();
     const shown = controls(page);
     await Promise.all(shown.map((control) => expect(control).toBeVisible()));
     await Promise.all(shown.map((control) => expect(control).toBeDisabled()));
@@ -96,11 +99,13 @@ for (const { name, url, controls } of PAGES) {
 
 test("the flag page's name field and save button are disabled until React hydrates", async ({
   page,
+  menu,
 }) => {
   const { held, release } = await holdScripts(page);
 
   // The default wait is the load event, which held module scripts block.
   await page.goto("/flags/checkout-v2?project=shop&env=production", { waitUntil: "commit" });
+  await menu.open();
   const gated = [
     page.getByLabel("Name"),
     page.getByLabel("Owner"),

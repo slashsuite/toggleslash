@@ -1,12 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { gotoHydrated } from "./goto.ts";
-
-/** A section link in the dashboard nav. The nav is also in a phone menu, hidden on desktop, so match by role. */
-const section = (page: Page, label: string) =>
-  page
-    .getByRole("navigation", { name: "Sections" })
-    .getByRole("link", { name: label, exact: true });
+import { section } from "./shell.ts";
 
 /** The audit trail's events, each an item of its list. */
 const events = (page: Page) =>
@@ -25,7 +20,7 @@ test("creates an environment, and it is listed after a reload", async ({ page })
 });
 
 test.describe("SDK keys", () => {
-  test("shows a new key's plaintext once: gone after leaving the page", async ({ page }) => {
+  test("shows a new key's plaintext once: gone after leaving the page", async ({ page, menu }) => {
     await gotoHydrated(page, "/keys?project=shop&env=production");
     await page.getByRole("button", { name: "New key" }).click();
     const dialog = page.getByRole("dialog", { name: "New SDK key" });
@@ -41,8 +36,10 @@ test.describe("SDK keys", () => {
     await expect(row).not.toContainText("SECRETPART");
 
     // Leave and come back: the prefix stays, the secret does not.
+    await menu.open();
     await section(page, "Segments").click();
     await expect(page.getByRole("heading", { name: "Segments" })).toBeVisible();
+    await menu.open();
     await section(page, "SDK keys").click();
     await expect(page.getByRole("row", { name: /^Worker/ })).toContainText("tgl_srv_00000001");
     await expect(page.getByText("SECRETPART")).toHaveCount(0);

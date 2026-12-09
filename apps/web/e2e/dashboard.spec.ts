@@ -21,12 +21,14 @@ test("lists the first project's flags in its first environment", async ({ page }
   await expect(toggle(page, "Dark mode")).toHaveText("Off");
 });
 
-test("switches environment and project", async ({ page }) => {
+test("switches environment and project", async ({ page, menu }) => {
   await gotoHydrated(page, "/");
+  await menu.open();
   await page.getByLabel("Environment").selectOption("staging");
   await expect(page).toHaveURL(/env=staging/);
   await expect(toggle(page, "Dark mode", "Staging")).toHaveText("On");
 
+  await menu.open();
   await page.getByLabel("Project").selectOption("docs");
   await expect(page.getByLabel("Environment")).toHaveValue("live");
   await expect(flagRow(page, "Docs search")).toBeVisible();

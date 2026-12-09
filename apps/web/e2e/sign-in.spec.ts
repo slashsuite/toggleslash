@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { type APIRequestContext, type Page } from "@playwright/test";
+import { type APIRequestContext } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import {
   E2E_ADMIN_TOKEN,
@@ -10,12 +10,7 @@ import {
   UNCONFIGURED_PORT,
 } from "./constants.ts";
 import { gotoHydrated } from "./goto.ts";
-
-/** A section link in the dashboard nav. The nav is also in a phone menu, hidden on desktop, so match by role. */
-const section = (page: Page, label: string) =>
-  page
-    .getByRole("navigation", { name: "Sections" })
-    .getByRole("link", { name: label, exact: true });
+import { section } from "./shell.ts";
 
 const UNCONFIGURED = `http://localhost:${UNCONFIGURED_PORT}`;
 const CLIENT_BUILD = join(import.meta.dirname, "../dist/client");
@@ -191,8 +186,9 @@ test("a signed-in request to a server function gets its data", async ({ request 
   expect(await response.text()).toContain("production");
 });
 
-test("sign-out ends access", async ({ page }) => {
+test("sign-out ends access", async ({ page, menu }) => {
   await gotoHydrated(page, "/");
+  await menu.open();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in/);
   expect((await page.context().cookies()).filter((c) => c.name === COOKIE)).toEqual([]);
@@ -202,8 +198,10 @@ test("sign-out ends access", async ({ page }) => {
 
 test("a session that ends while a page is open sends the next call to sign-in", async ({
   page,
+  menu,
 }) => {
   await gotoHydrated(page, "/");
+  await menu.open();
   await expect(section(page, "SDK keys")).toBeVisible();
   await page.context().clearCookies();
   await section(page, "SDK keys").click();
