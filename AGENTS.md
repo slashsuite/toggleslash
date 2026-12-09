@@ -54,6 +54,8 @@ bun run parity:check              # the feature parity matrix matches this tree
 bun run test                      # moon run :test  (Vitest under the Bun runtime, and xunit for the server)
 ```
 
+`gate.json` at the root lists the run steps of CI's `checks` job (which the required `gate` job waits on), in the same order, and `scripts/gate-json.test.ts` fails when the two differ.
+
 `bun run parity:check` validates [`docs/feature-parity.json`](docs/feature-parity.json) against the
 repository: every `yes` or `partial` has evidence, every evidence target exists, and every API route,
 CLI command and dashboard route is claimed by a capability. `bun run parity` regenerates

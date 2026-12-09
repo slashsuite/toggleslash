@@ -19,6 +19,7 @@ tasks:
     options:
       runFromWorkspaceRoot: true
   test:
-    command: "bun test scripts/check-workflows.test.ts scripts/dotnet.test.ts scripts/personas.test.ts"
+    command: "bun test scripts/check-workflows.test.ts scripts/dotnet.test.ts scripts/personas.test.ts scripts/gate-json.test.ts"
+    inputs: ["**/*", "/gate.json", "/.github/workflows/ci.yml"]
     options:
       runFromWorkspaceRoot: true
