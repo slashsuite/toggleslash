@@ -28,7 +28,7 @@ function SignIn() {
   if (problems.length > 0) {
     return (
       <CenteredLayout title="Sign-in is not configured">
-        <Callout tone="warn" title="Nobody can sign in yet" data-testid="sign-in-unconfigured">
+        <Callout tone="warn" title="Nobody can sign in yet">
           <Stack gap="xs">
             <Text>
               Set these Worker secrets (in <code>apps/web/.dev.vars</code> when running locally):
@@ -46,11 +46,7 @@ function SignIn() {
   if (insecure) {
     return (
       <CenteredLayout title="Sign-in needs a secure address">
-        <Callout
-          tone="warn"
-          title="Signing in cannot work over plain http"
-          data-testid="sign-in-insecure"
-        >
+        <Callout tone="warn" title="Signing in cannot work over plain http">
           <Stack gap="xs">
             <Text>
               This page was opened over plain http at an address other than localhost, so your
@@ -71,7 +67,7 @@ function SignIn() {
       <form method="post" action="/sign-in">
         <Stack gap="sm">
           {failed === true && (
-            <Callout tone="danger" title="That did not work" data-testid="sign-in-failed">
+            <Callout tone="danger" title="That did not work">
               <Text>Check the password and try again.</Text>
             </Callout>
           )}
@@ -85,9 +81,7 @@ function SignIn() {
               autoFocus
             />
           </Field>
-          <Button type="submit" data-testid="sign-in-submit">
-            Sign in
-          </Button>
+          <Button type="submit">Sign in</Button>
         </Stack>
       </form>
     </CenteredLayout>

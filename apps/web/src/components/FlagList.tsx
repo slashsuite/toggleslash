@@ -64,7 +64,6 @@ function ToggleCell({ project, environment, flag, busy, run }: Omit<RowProps, "o
       disabled={!hydrated}
       busy={busy === flag.key && "Saving"}
       aria-label={`${flag.name} in ${environment.name}`}
-      data-testid={`toggle-${flag.key}`}
       onClick={() =>
         void run(flag.key, () =>
           toggleFlag({
@@ -89,7 +88,7 @@ function FlagRowView(props: RowProps) {
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
   return (
-    <TableRow data-testid={`flag-${flag.key}`}>
+    <TableRow>
       <TableCell
         tone="strong"
         secondary={
@@ -100,7 +99,6 @@ function FlagRowView(props: RowProps) {
       >
         <TextLink
           href={flagHref(flag.key, { project: props.project.key, env: props.environment.key })}
-          data-testid={`open-${flag.key}`}
         >
           {flag.name}
         </TextLink>
@@ -217,14 +215,14 @@ export function FlagList({ project, environment, flags, archived, onView, onChan
         description={`${project.name} · ${environment.name}`}
         actions={
           archived ? undefined : (
-            <Button disabled={!hydrated} onClick={() => setCreating(true)} data-testid="new-flag">
+            <Button disabled={!hydrated} onClick={() => setCreating(true)}>
               New flag
             </Button>
           )
         }
       />
       {problem !== null && (
-        <Callout tone="danger" title="That did not work" data-testid="problem">
+        <Callout tone="danger" title="That did not work">
           {problem}
         </Callout>
       )}

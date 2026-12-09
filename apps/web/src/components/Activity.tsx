@@ -24,7 +24,6 @@ export function History({ events }: { events: HistoryEvent[] }) {
     <Section title="History">
       <Timeline
         label="History of this flag"
-        data-testid="history"
         empty={<Text tone="muted">Nothing has been recorded for this flag yet.</Text>}
       >
         {events.map((event) => (
@@ -32,7 +31,6 @@ export function History({ events }: { events: HistoryEvent[] }) {
             key={event.id}
             title={describe(event)}
             time={`${event.at.replace("T", " ").replace(/\..*$|Z$/, "")} UTC, ${event.actor}`}
-            data-testid="history-event"
           />
         ))}
       </Timeline>
@@ -57,12 +55,11 @@ export function UsagePanel({
     <Section title="Usage">
       {shown.length === 0 && <Text tone="muted">No evaluations have been counted yet.</Text>}
       {shown.map((env) => (
-        <div key={env.environment} data-testid={`usage-${env.environment}`}>
+        <div key={env.environment}>
           <StatTile
             label={`Evaluations in ${env.environment}`}
             value={env.total}
             hint="Counts only: no context or end-user data is stored."
-            data-testid={`usage-total-${env.environment}`}
           />
           <Table label={`Daily evaluations in ${env.environment}`}>
             <TableHead>

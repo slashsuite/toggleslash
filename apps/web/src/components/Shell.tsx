@@ -33,12 +33,7 @@ const FAILURE_HELP: Record<Failure["kind"], string> = {
 /** The page every route shows when the server cannot be used. */
 export function ServerDown({ failure, onRetry }: { failure: Failure; onRetry: () => void }) {
   return (
-    <ErrorPage
-      data-testid="server-down"
-      title={FAILURE_TITLES[failure.kind]}
-      detail={failure.message}
-      onRetry={onRetry}
-    >
+    <ErrorPage title={FAILURE_TITLES[failure.kind]} detail={failure.message} onRetry={onRetry}>
       {FAILURE_HELP[failure.kind]}
     </ErrorPage>
   );
@@ -128,31 +123,26 @@ function Nav({ active, project, env }: NavScope) {
           label: "Flags",
           selected: active === "flags",
           href: appHref("/", scope),
-          "data-testid": "nav-flags",
         },
         {
           label: "Environments",
           selected: active === "environments",
           href: appHref("/environments", scope),
-          "data-testid": "nav-environments",
         },
         {
           label: "SDK keys",
           selected: active === "keys",
           href: appHref("/keys", scope),
-          "data-testid": "nav-keys",
         },
         {
           label: "Segments",
           selected: active === "segments",
           href: appHref("/segments", scope),
-          "data-testid": "nav-segments",
         },
         {
           label: "Audit trail",
           selected: active === "audit",
           href: appHref("/audit", scope),
-          "data-testid": "nav-audit",
         },
       ]}
     />
@@ -169,13 +159,7 @@ function SignOut() {
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={!hydrated}
-      data-testid="sign-out"
-      onClick={() => void leave()}
-    >
+    <Button variant="outline" size="sm" disabled={!hydrated} onClick={() => void leave()}>
       Sign out
     </Button>
   );

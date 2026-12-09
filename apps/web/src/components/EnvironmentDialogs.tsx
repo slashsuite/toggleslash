@@ -65,11 +65,7 @@ export function NewEnvironmentDialog({ project, onClose, onCreated }: DialogProp
           <Field label="Key" hint="What code and URLs use." error={keyError}>
             <Input value={key} onChange={(e) => setKey(e.currentTarget.value)} />
           </Field>
-          {error !== null && (
-            <p role="alert" data-testid="create-error">
-              {error}
-            </p>
-          )}
+          {error !== null && <p role="alert">{error}</p>}
         </Stack>
       </form>
     </Dialog>
@@ -130,11 +126,7 @@ export function RenameEnvironmentDialog({ project, environment, onClose, onChang
           <Field label="Name">
             <Input value={name} onChange={(e) => setName(e.currentTarget.value)} />
           </Field>
-          {error !== null && (
-            <p role="alert" data-testid="rename-error">
-              {error}
-            </p>
-          )}
+          {error !== null && <p role="alert">{error}</p>}
         </Stack>
       </form>
     </Dialog>
@@ -160,12 +152,7 @@ export function DeleteEnvironmentDialog({ environment, busy, onCancel, onConfirm
           <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button
-            tone="danger"
-            busy={busy && "Deleting"}
-            data-testid="confirm-delete-environment"
-            onClick={() => onConfirm(environment)}
-          >
+          <Button tone="danger" busy={busy && "Deleting"} onClick={() => onConfirm(environment)}>
             Delete
           </Button>
         </>
@@ -213,11 +200,7 @@ export function SigningKeyDialog({ project, environment, onClose, onMade }: Sign
         title={`Signing key for ${environment.name}`}
         description="Your application's server signs each context with this key. Keep it in that server's environment, never in a browser or in your code."
         onClose={onClose}
-        footer={
-          <Button onClick={onClose} data-testid="close-signing-key">
-            I have copied it
-          </Button>
-        }
+        footer={<Button onClick={onClose}>I have copied it</Button>}
       >
         <Stack gap="sm">
           <Callout tone="warn" title="Copy it now">
@@ -226,7 +209,7 @@ export function SigningKeyDialog({ project, environment, onClose, onMade }: Sign
               so a lost key cannot be recovered: make another.
             </Text>
           </Callout>
-          <CodeBlock label="PEM" copy data-testid="signing-key-pem">
+          <CodeBlock label="PEM" copy>
             {privateKey}
           </CodeBlock>
         </Stack>
@@ -250,21 +233,13 @@ export function SigningKeyDialog({ project, environment, onClose, onMade }: Sign
           <Button variant="ghost" disabled={saving} onClick={closeUnlessSaving}>
             Cancel
           </Button>
-          <Button
-            busy={saving && "Making"}
-            data-testid="confirm-signing-key"
-            onClick={() => void make()}
-          >
+          <Button busy={saving && "Making"} onClick={() => void make()}>
             Make key
           </Button>
         </>
       }
     >
-      {error !== null && (
-        <p role="alert" data-testid="signing-key-error">
-          {error}
-        </p>
-      )}
+      {error !== null && <p role="alert">{error}</p>}
     </Dialog>
   );
 }

@@ -40,7 +40,6 @@ function ClauseKind({
     <Field label="Context kind" htmlFor={`${id}-kind`} error={error} hint="Blank is user.">
       <Input
         id={`${id}-kind`}
-        data-testid={`${id}-kind`}
         disabled={disabled}
         width="auto"
         placeholder="user"
@@ -74,7 +73,6 @@ function ClauseValues({
       >
         <Input
           id={`${id}-values`}
-          data-testid={`${id}-values`}
           disabled={disabled}
           value={clause.values}
           onChange={(e) => onChange({ ...clause, values: e.currentTarget.value })}
@@ -123,12 +121,11 @@ export function ClauseRow({
     (p) => p !== opProblem && p !== attributeProblem && p !== kindProblem,
   );
   return (
-    <Stack gap="xs" data-testid={id}>
+    <Stack gap="xs">
       <Cluster gap="xs" align="start">
         <Field label="Operator" htmlFor={`${id}-op`} error={opProblem?.message}>
           <Select
             id={`${id}-op`}
-            data-testid={`${id}-op`}
             disabled={disabled}
             width="auto"
             value={clause.op}
@@ -148,7 +145,6 @@ export function ClauseRow({
           >
             <Input
               id={`${id}-attribute`}
-              data-testid={`${id}-attribute`}
               disabled={disabled}
               width="auto"
               value={clause.attribute}

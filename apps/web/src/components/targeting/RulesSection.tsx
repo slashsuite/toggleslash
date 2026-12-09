@@ -21,14 +21,12 @@ interface RuleProps {
 }
 
 function RuleActions({
-  id,
   first,
   last,
   disabled,
   onMove,
   onRemove,
 }: {
-  id: string;
   first: boolean;
   last: boolean;
   disabled: boolean;
@@ -43,14 +41,7 @@ function RuleActions({
       <Button variant="ghost" size="sm" disabled={disabled || last} onClick={() => onMove(1)}>
         Move down
       </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        tone="danger"
-        data-testid={`${id}-remove`}
-        disabled={disabled}
-        onClick={onRemove}
-      >
+      <Button variant="ghost" size="sm" tone="danger" disabled={disabled} onClick={onRemove}>
         Remove rule
       </Button>
     </Cluster>
@@ -75,10 +66,8 @@ function RuleCard({
   return (
     <Card
       title={`Rule ${index + 1}`}
-      data-testid={id}
       actions={
         <RuleActions
-          id={id}
           first={index === 0}
           last={index === count - 1}
           disabled={disabled}
@@ -91,7 +80,7 @@ function RuleCard({
         <Text tone="muted">If all of these clauses match:</Text>
         {clausesProblem !== undefined && <Text tone="danger">{clausesProblem.message}</Text>}
         {rule.clauses.map((clause, j) => {
-          // The DOM id is positional for labels and tests; the key is the clause's own id.
+          // The DOM id is positional for labels; the key is the clause's own id.
           const clauseId = `${id}-clause-${j}`;
           return (
             <ClauseRow
@@ -110,7 +99,6 @@ function RuleCard({
           <Button
             variant="outline"
             size="sm"
-            data-testid={`${id}-add-clause`}
             disabled={disabled}
             onClick={() => onChange({ ...rule, clauses: [...rule.clauses, emptyClause()] })}
           >
@@ -140,7 +128,6 @@ export function RulesSection({ draft, onDraft, problems, flag, disabled }: Secti
         <Button
           variant="outline"
           size="sm"
-          data-testid="add-rule"
           disabled={disabled}
           onClick={() =>
             onDraft({

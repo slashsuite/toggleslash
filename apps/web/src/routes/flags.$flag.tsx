@@ -115,7 +115,7 @@ function Body({ loaded, search }: { loaded: Ready; search: Search }) {
       {notice !== null && (
         // An info Callout has no role of its own, so this live region announces it.
         <div role="status">
-          <Callout tone="info" title={notice.title} data-testid="notice">
+          <Callout tone="info" title={notice.title}>
             {notice.text}
           </Callout>
         </div>

@@ -28,7 +28,7 @@ function KeyTable({ keys, onRevoke }: TableProps) {
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
   return (
-    <Table label="SDK keys" data-testid="keys">
+    <Table label="SDK keys">
       <TableHead>
         <TableRow>
           <TableHeaderCell>Name</TableHeaderCell>
@@ -41,7 +41,7 @@ function KeyTable({ keys, onRevoke }: TableProps) {
       </TableHead>
       <TableBody>
         {keys.map((key) => (
-          <TableRow key={key.id} data-testid={`key-${key.id}`}>
+          <TableRow key={key.id}>
             <TableCell tone="strong">{key.name}</TableCell>
             <TableCell>
               <Pill tone={key.kind === "server" ? "neutral" : "info"}>{key.kind}</Pill>
@@ -62,7 +62,6 @@ function KeyTable({ keys, onRevoke }: TableProps) {
                   tone="danger"
                   disabled={!hydrated}
                   aria-label={`Revoke ${key.name}`}
-                  data-testid={`revoke-${key.id}`}
                   onClick={() => onRevoke(key)}
                 >
                   Revoke
@@ -115,14 +114,14 @@ export function KeysPanel({ project, environment, keys, onChanged }: Props) {
         title="SDK keys"
         description={`${project.name} · ${environment.name}`}
         actions={
-          <Button disabled={!hydrated} onClick={startCreating} data-testid="new-key-button">
+          <Button disabled={!hydrated} onClick={startCreating}>
             New key
           </Button>
         }
       />
       {created !== null && <NewKeySecret created={created} onDismiss={() => setCreated(null)} />}
       {problem !== null && (
-        <Callout tone="danger" title="That did not work" data-testid="problem">
+        <Callout tone="danger" title="That did not work">
           {problem}
         </Callout>
       )}

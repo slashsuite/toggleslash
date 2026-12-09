@@ -61,11 +61,7 @@ export function NewSegmentDialog({ project, environment, onClose, onCreated }: N
           <Field label="Key" hint="What flag rules name." error={keyError}>
             <Input value={key} onChange={(e) => setKey(e.currentTarget.value)} />
           </Field>
-          {error !== null && (
-            <p role="alert" data-testid="create-error">
-              {error}
-            </p>
-          )}
+          {error !== null && <p role="alert">{error}</p>}
         </Stack>
       </form>
     </Dialog>
@@ -91,12 +87,7 @@ export function DeleteSegmentDialog({ segment, busy, onCancel, onConfirm }: Dele
           <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button
-            tone="danger"
-            busy={busy && "Deleting"}
-            data-testid="confirm-delete-segment"
-            onClick={() => onConfirm(segment)}
-          >
+          <Button tone="danger" busy={busy && "Deleting"} onClick={() => onConfirm(segment)}>
             Delete
           </Button>
         </>

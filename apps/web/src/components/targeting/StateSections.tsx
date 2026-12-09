@@ -22,14 +22,12 @@ export function StateSection({ draft, onDraft, problems, flag, disabled }: Secti
       <Checkbox
         label="Targeting is on"
         hint="When off, the flag serves its off variation to everyone."
-        data-testid="targeting-on"
         disabled={disabled}
         checked={draft.on}
         onChange={(checked) => onDraft({ ...draft, on: checked })}
       />
       <Field label="Off variation" error={at(problems, "offVariation")?.message}>
         <Select
-          data-testid="off-variation"
           disabled={disabled}
           width="auto"
           value={draft.offVariation === null ? "" : String(draft.offVariation)}
@@ -72,7 +70,6 @@ export function TargetsSection({ draft, onDraft, problems, flag, disabled }: Sec
           >
             <Textarea
               id={id}
-              data-testid={id}
               disabled={disabled}
               rows={3}
               value={existing?.keys ?? ""}
@@ -120,13 +117,7 @@ function AddOtherTarget({
     });
   return (
     <div>
-      <Button
-        variant="outline"
-        size="sm"
-        data-testid="add-other-target"
-        disabled={disabled}
-        onClick={add}
-      >
+      <Button variant="outline" size="sm" disabled={disabled} onClick={add}>
         Add a target for another kind
       </Button>
     </div>
@@ -149,7 +140,6 @@ function OtherKindTargets({ draft, onDraft, problems, flag, disabled }: SectionP
               <Field label="Serve" htmlFor={`${id}-variation`}>
                 <Select
                   id={`${id}-variation`}
-                  data-testid={`${id}-variation`}
                   disabled={disabled}
                   width="auto"
                   value={String(target.variation)}
@@ -163,7 +153,6 @@ function OtherKindTargets({ draft, onDraft, problems, flag, disabled }: SectionP
               <Field label="Context kind" htmlFor={`${id}-kind`}>
                 <Input
                   id={`${id}-kind`}
-                  data-testid={`${id}-kind`}
                   disabled={disabled}
                   width="auto"
                   value={target.contextKind}
@@ -173,7 +162,6 @@ function OtherKindTargets({ draft, onDraft, problems, flag, disabled }: SectionP
               <Field label="Context keys" htmlFor={`${id}-keys`} hint="One per line.">
                 <Textarea
                   id={`${id}-keys`}
-                  data-testid={`${id}-keys`}
                   disabled={disabled}
                   rows={3}
                   value={target.keys}
@@ -184,7 +172,6 @@ function OtherKindTargets({ draft, onDraft, problems, flag, disabled }: SectionP
                 variant="ghost"
                 size="sm"
                 tone="danger"
-                data-testid={`${id}-remove`}
                 disabled={disabled}
                 onClick={() => onDraft({ ...draft, targets: removeAt(draft.targets, index) })}
               >

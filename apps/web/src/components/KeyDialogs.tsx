@@ -82,11 +82,7 @@ export function NewKeyDialog({ project, environment, onClose, onCreated }: NewKe
               ]}
             />
           </Field>
-          {error !== null && (
-            <p role="alert" data-testid="create-error">
-              {error}
-            </p>
-          )}
+          {error !== null && <p role="alert">{error}</p>}
         </Stack>
       </form>
     </Dialog>
@@ -102,7 +98,7 @@ export function NewKeySecret({
   onDismiss: () => void;
 }) {
   return (
-    <Callout tone="warn" title={`Copy “${created.name}” now`} data-testid="new-key">
+    <Callout tone="warn" title={`Copy “${created.name}” now`}>
       <Stack gap="sm">
         <Text>
           This is the only time the key is shown. The server keeps a hash and the prefix{" "}
@@ -111,7 +107,7 @@ export function NewKeySecret({
         </Text>
         <CopyLine text={created.plaintext} data-testid="new-key-plaintext" />
         <div>
-          <Button variant="outline" onClick={onDismiss} data-testid="dismiss-key">
+          <Button variant="outline" onClick={onDismiss}>
             I have copied it
           </Button>
         </div>
@@ -142,12 +138,7 @@ export function RevokeDialog({
           <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button
-            tone="danger"
-            busy={busy && "Revoking"}
-            data-testid="confirm-revoke"
-            onClick={() => onConfirm(keyRow)}
-          >
+          <Button tone="danger" busy={busy && "Revoking"} onClick={() => onConfirm(keyRow)}>
             Revoke
           </Button>
         </>

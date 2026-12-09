@@ -47,7 +47,7 @@ function EnvironmentTable({
   onDelete,
 }: TableProps) {
   return (
-    <Table label={`Environments in ${projectName}`} data-testid="environments">
+    <Table label={`Environments in ${projectName}`}>
       <TableHead>
         <TableRow>
           <TableHeaderCell>Name</TableHeaderCell>
@@ -60,7 +60,7 @@ function EnvironmentTable({
       </TableHead>
       <TableBody>
         {environments.map((env) => (
-          <TableRow key={env.key} data-testid={`environment-${env.key}`}>
+          <TableRow key={env.key}>
             <TableCell tone="strong">{env.name}</TableCell>
             <TableCell mono>{env.key}</TableCell>
             <TableCell tone="muted">{day(env.createdAt)}</TableCell>
@@ -71,7 +71,7 @@ function EnvironmentTable({
                 onChange={(on) => onSecureMode(env, on)}
               />
             </TableCell>
-            <TableCell tone="muted" data-testid={`signing-key-date-${env.key}`}>
+            <TableCell tone="muted">
               {env.signingKeyCreatedAt === null
                 ? "No signing key"
                 : `Made ${day(env.signingKeyCreatedAt)}`}
@@ -198,13 +198,13 @@ export function EnvironmentsPanel({ loaded, onChanged }: Props) {
         title="Environments"
         description={project.name}
         actions={
-          <Button disabled={!hydrated} onClick={create} data-testid="new-environment">
+          <Button disabled={!hydrated} onClick={create}>
             New environment
           </Button>
         }
       />
       {problem !== null && (
-        <Callout tone="danger" title="That did not work" data-testid="problem">
+        <Callout tone="danger" title="That did not work">
           {problem}
         </Callout>
       )}

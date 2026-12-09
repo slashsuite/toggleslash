@@ -39,7 +39,7 @@ function DeleteDialog({ flag, onCancel, onConfirm }: DeleteProps) {
           <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button tone="danger" data-testid="confirm-delete" onClick={() => onConfirm(flag)}>
+          <Button tone="danger" onClick={() => onConfirm(flag)}>
             Delete
           </Button>
         </>
@@ -61,7 +61,7 @@ function ArchivedRow({ project, environment, flag, busy, run, onDelete }: RowPro
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
   return (
-    <TableRow data-testid={`flag-${flag.key}`}>
+    <TableRow>
       <TableCell
         tone="strong"
         secondary={
@@ -70,10 +70,7 @@ function ArchivedRow({ project, environment, flag, busy, run, onDelete }: RowPro
           </Text>
         }
       >
-        <TextLink
-          href={flagHref(flag.key, { project: project.key, env: environment.key })}
-          data-testid={`open-${flag.key}`}
-        >
+        <TextLink href={flagHref(flag.key, { project: project.key, env: environment.key })}>
           {flag.name}
         </TextLink>
       </TableCell>
@@ -90,7 +87,6 @@ function ArchivedRow({ project, environment, flag, busy, run, onDelete }: RowPro
           <Button
             variant="ghost"
             aria-label={`Restore ${flag.name}`}
-            data-testid="restore-flag"
             disabled={!hydrated || busy !== null}
             onClick={() =>
               void run(flag.key, () =>
@@ -104,7 +100,6 @@ function ArchivedRow({ project, environment, flag, busy, run, onDelete }: RowPro
             variant="ghost"
             tone="danger"
             aria-label={`Delete ${flag.name}`}
-            data-testid="delete-flag"
             disabled={!hydrated || busy !== null}
             onClick={() => onDelete(flag)}
           >
