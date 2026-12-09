@@ -109,10 +109,36 @@ test.describe("a signing key on a slow server", () => {
     await confirm.getByRole("button", { name: "Make key" }).click();
     await expect(confirm.getByRole("button", { name: "Cancel" })).toBeDisabled();
     await page.keyboard.press("Escape");
-    await expect(confirm).toBeVisible();
+    // `open`, not visibility: a closed <dialog> still shows while it fades out.
+    await expect(confirm).toHaveJSProperty("open", true);
     release?.();
-    await expect(page.getByRole("dialog", { name: "Signing key for Staging" })).toContainText(
-      "BEGIN PRIVATE KEY",
-    );
+    const shown = page.getByRole("dialog", { name: "Signing key for Staging", exact: true });
+    await expect(shown).toContainText("BEGIN PRIVATE KEY");
+    await expect(shown).toHaveJSProperty("open", true);
+  });
+
+  test("a tap on the backdrop does not close the confirm while the key is being made", async ({
+    page,
+  }) => {
+    await gotoHydrated(page, "/environments?project=shop");
+    await page.getByRole("button", { name: "Signing key for staging" }).click();
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/_serverFn/**", async (route) => {
+      if (route.request().method() === "POST") await held;
+      await route.continue();
+    });
+    const confirm = page.getByRole("dialog", { name: "Make a signing key for Staging?" });
+    await confirm.getByRole("button", { name: "Make key" }).click();
+    await expect(confirm.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    // The top left corner of the viewport is backdrop: the confirm is a narrow window below the top edge.
+    await page.mouse.click(2, 2);
+    await expect(confirm).toHaveJSProperty("open", true);
+    release?.();
+    const shown = page.getByRole("dialog", { name: "Signing key for Staging", exact: true });
+    await expect(shown).toContainText("BEGIN PRIVATE KEY");
+    await expect(shown).toHaveJSProperty("open", true);
   });
 });
