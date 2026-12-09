@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { API_PORT } from "./constants.ts";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { gotoHydrated } from "./goto.ts";
 
 /** A section link in the dashboard nav. The nav is also in a phone menu, hidden on desktop, so match by role. */
@@ -8,15 +8,9 @@ const section = (page: Page, label: string) =>
     .getByRole("navigation", { name: "Sections" })
     .getByRole("link", { name: label, exact: true });
 
-const API = `http://127.0.0.1:${API_PORT}`;
-
 /** The audit trail's events, each an item of its list. */
 const events = (page: Page) =>
   page.getByRole("list", { name: "Audit trail" }).getByRole("listitem");
-
-test.beforeEach(async ({ request }) => {
-  await request.post(`${API}/__reset`);
-});
 
 test("creates an environment, and it is listed after a reload", async ({ page }) => {
   await gotoHydrated(page, "/environments?project=shop");

@@ -1,12 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
-import { API_PORT } from "./constants.ts";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { gotoHydrated } from "./goto.ts";
-
-const API = `http://127.0.0.1:${API_PORT}`;
-
-test.beforeEach(async ({ request }) => {
-  await request.post(`${API}/__reset`);
-});
 
 /** A flag's row in the list, found by its name. */
 const flagRow = (page: Page, name: string) => page.getByRole("row", { name: new RegExp(name) });

@@ -1,6 +1,12 @@
 /** Shared by `playwright.config.ts`, the fake API and the specs. */
 export const PORT = 4420;
 export const API_PORT = 4421;
+/**
+ * One fake API and one preview per Playwright worker: the Worker's API URL is fixed per preview, so
+ * a stack's state is its own. Stack `i` serves on `PORT + STACK_STEP * i`, its API on `API_PORT + STACK_STEP * i`.
+ */
+export const STACKS = 4;
+export const STACK_STEP = 10;
 /** The same build, started with neither sign-in secret. */
 export const UNCONFIGURED_PORT = 4422;
 /** Throwaway: it only means something to the fake API, and is not a credential for anything. */

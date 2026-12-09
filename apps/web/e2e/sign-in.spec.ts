@@ -1,12 +1,11 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import {
-  API_PORT,
   E2E_ADMIN_TOKEN,
   E2E_OPERATOR_PASSWORD,
   E2E_SESSION_SECRET,
-  PORT,
   SIGNED_IN_STATE,
   UNCONFIGURED_PORT,
 } from "./constants.ts";
@@ -18,16 +17,10 @@ const section = (page: Page, label: string) =>
     .getByRole("navigation", { name: "Sections" })
     .getByRole("link", { name: label, exact: true });
 
-const API = `http://127.0.0.1:${API_PORT}`;
 const UNCONFIGURED = `http://localhost:${UNCONFIGURED_PORT}`;
-const ORIGIN = `http://localhost:${PORT}`;
 const CLIENT_BUILD = join(import.meta.dirname, "../dist/client");
 const COOKIE = "toggleslash_session";
 const SIGNED_OUT = { cookies: [], origins: [] };
-
-test.beforeEach(async ({ request }) => {
-  await request.post(`${API}/__reset`);
-});
 
 function filesUnder(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -124,11 +117,11 @@ test.describe("signed out", () => {
     expect(html).toContain("Check the password and try again.");
   });
 
-  test("direct requests to every server function return no data", async ({ request }) => {
+  test("direct requests to every server function return no data", async ({ request, stack }) => {
     const functions = builtServerFunctions();
     expect([...functions.keys()].toSorted()).toEqual(declaredServerFunctions().toSorted());
     await Promise.all(
-      [...functions].map(([name, url]) => expectRefused(request, ORIGIN, name, url)),
+      [...functions].map(([name, url]) => expectRefused(request, stack.origin, name, url)),
     );
   });
 
@@ -172,15 +165,15 @@ test.describe("signed out", () => {
 test.describe("over plain http on a LAN address", () => {
   test.use({ storageState: SIGNED_OUT });
 
-  test("the sign-in page says why instead of looping", async ({ request }) => {
+  test("the sign-in page says why instead of looping", async ({ request, stack }) => {
     // An IP literal: vite refuses a made-up hostname, and the request URL takes its host from this.
-    const headers = { host: `192.0.2.10:${PORT}` };
-    const page = await request.get(`${ORIGIN}/sign-in?returnTo=%2F`, { headers });
+    const headers = { host: `192.0.2.10:${stack.port}` };
+    const page = await request.get(`${stack.origin}/sign-in?returnTo=%2F`, { headers });
     const html = await page.text();
     expect(html).toContain("Signing in cannot work over plain http");
     expect(html).not.toContain('name="password"');
 
-    const answer = await request.post(`${ORIGIN}/sign-in`, {
+    const answer = await request.post(`${stack.origin}/sign-in`, {
       headers,
       form: { password: E2E_OPERATOR_PASSWORD, returnTo: "/" },
       maxRedirects: 0,

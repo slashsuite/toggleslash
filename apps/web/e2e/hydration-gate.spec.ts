@@ -1,12 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { API_PORT } from "./constants.ts";
+import { type Locator, type Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { holdScripts } from "./hold-scripts.ts";
-
-const API = `http://127.0.0.1:${API_PORT}`;
-
-test.beforeEach(async ({ request }) => {
-  await request.post(`${API}/__reset`);
-});
 
 /** The shell header's controls on every page. */
 const header = (page: Page) => [
