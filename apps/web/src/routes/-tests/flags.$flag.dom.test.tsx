@@ -65,7 +65,6 @@ test("an unknown flag shows the server's answer as a page, not a crash", async (
   await render(PAGE, { url: "/flags/nope?project=shop&env=production" });
   expect(screen.getByRole("heading", { name: "The server could not answer" })).toBeTruthy();
   // The detail is in a code block, whose text the kit splits up.
-  // The detail is in a code block, whose text the kit splits up.
   expect(screen.getByRole("figure").textContent).toContain(
     'Flag "nope" was not found in project "shop".',
   );
