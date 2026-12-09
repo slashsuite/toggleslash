@@ -1,5 +1,5 @@
 import { test as base } from "@playwright/test";
-import { API_PORT, PORT, STACK_STEP } from "./constants.ts";
+import { API_PORT, PORT, STACK_STEP, STACKS } from "./constants.ts";
 
 /** The stack a test runs on: the preview it browses and the fake API behind it. */
 export interface Stack {
@@ -16,6 +16,11 @@ export const test = base.extend<{ stack: Stack }>({
   stack: [
     // Playwright requires a pattern first; browserName only names the run in a failed reset.
     async ({ browserName }, use, testInfo) => {
+      if (testInfo.parallelIndex >= STACKS) {
+        throw new Error(
+          `worker ${testInfo.parallelIndex} has no stack: run at most ${STACKS} workers`,
+        );
+      }
       const step = STACK_STEP * testInfo.parallelIndex;
       const port = PORT + step;
       const api = `http://127.0.0.1:${API_PORT + step}`;
