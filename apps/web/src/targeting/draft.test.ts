@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import type { Config } from "./model.ts";
 import {
   type ServeDraft,
@@ -55,8 +55,7 @@ describe("weightOf and percentOf", () => {
 describe("toDraft and toWire", () => {
   test("a draft of a config sends the same config back", () => {
     const sent = toWire(toDraft(config, 2));
-    expect(sent.ok).toBe(true);
-    if (!sent.ok) return;
+    assert(sent.ok);
     expect(sent.wire).toEqual({
       on: true,
       offVariation: 1,
@@ -79,22 +78,18 @@ describe("toDraft and toWire", () => {
   test("a rollout gets a line for every variation and leaves zero weights off the wire", () => {
     const draft = toDraft(config, 3);
     const rule = draft.rules[0];
-    expect(rule?.serve.kind === "rollout" && rule.serve.entries.map((e) => e.percent)).toEqual([
-      "25",
-      "75",
-      "0",
-    ]);
+    assert(rule?.serve.kind === "rollout");
+    expect(rule.serve.entries.map((e) => e.percent)).toEqual(["25", "75", "0"]);
     const sent = toWire(draft);
     expect(JSON.stringify(sent)).not.toContain('"weight":0');
   });
   test("a percentage that is not a number is a problem at its row", () => {
     const draft = toDraft(config, 2);
     const rule = draft.rules[0];
-    if (rule?.serve.kind !== "rollout") throw new Error("fixture");
+    assert(rule?.serve.kind === "rollout");
     rule.serve.entries[1] = { variation: 1, percent: "lots" };
     const sent = toWire(draft);
-    expect(sent.ok).toBe(false);
-    if (sent.ok) return;
+    assert(!sent.ok);
     expect(sent.problems.map((p) => p.path)).toEqual(["rules[0].rollout.entries[1]"]);
   });
   test("a segment clause sends no attribute and a negate only when set", () => {
@@ -108,7 +103,7 @@ describe("toDraft and toWire", () => {
       contextKind: "",
     });
     const sent = toWire(draft);
-    if (!sent.ok) throw new Error("fixture");
+    assert(sent.ok);
     expect(JSON.stringify(sent.wire.rules[0])).toContain(
       JSON.stringify({ op: "segmentMatch", values: ["beta"], negate: true }),
     );
@@ -124,7 +119,7 @@ describe("toDraft and toWire", () => {
       contextKind: "",
     });
     const sent = toWire(draft);
-    if (!sent.ok) throw new Error("fixture");
+    assert(sent.ok);
     expect(JSON.stringify(sent.wire.rules[0])).toContain('"values":["007","true"]');
   });
   test("a version typed bare under a semver op is sent as a string, and stays a number under gte", () => {
@@ -148,7 +143,7 @@ describe("toDraft and toWire", () => {
       },
     );
     const sent = toWire(draft);
-    if (!sent.ok) throw new Error("fixture");
+    assert(sent.ok);
     const rule = JSON.stringify(sent.wire.rules[0]);
     expect(rule).toContain('"op":"semverGte","attribute":"appVersion","values":["2.1","1.2.3"]');
     expect(rule).toContain('"op":"gte","attribute":"age","values":[2.1,"1.2.3"]');
@@ -164,7 +159,7 @@ describe("toDraft and toWire", () => {
       contextKind: "",
     });
     const sent = toWire(draft);
-    if (!sent.ok) throw new Error("fixture");
+    assert(sent.ok);
     expect(JSON.stringify(sent.wire.rules[0])).toContain(
       '"op":"matches","attribute":"email","values":["42","true"]',
     );
@@ -180,7 +175,7 @@ describe("toDraft and toWire", () => {
       contextKind: "",
     });
     const sent = toWire(draft);
-    if (!sent.ok) throw new Error("fixture");
+    assert(sent.ok);
     expect(JSON.stringify(sent.wire.rules[0])).toContain(
       '"op":"before","attribute":"signedUp","values":["2026-01-01T00:00:00Z",1767225600000]',
     );
@@ -198,7 +193,7 @@ describe("toDraft and toWire", () => {
       ],
     };
     const sent = toWire(toDraft(saved, 3));
-    if (!sent.ok) throw new Error("fixture");
+    assert(sent.ok);
     expect(sent.wire.rules[0]).toEqual({
       clauses: [
         { op: "semverGte", attribute: "appVersion", values: ["2.1", "1.2.3"], negate: true },
@@ -220,7 +215,7 @@ describe("toDraft and toWire", () => {
     const draft = toDraft(saved, 3);
     expect(draft.rules[0]?.clauses[0]?.values).toBe('\\d+, "a{1,3}"');
     const sent = toWire(draft);
-    if (!sent.ok) throw new Error("fixture");
+    assert(sent.ok);
     expect(sent.wire.rules[0]).toEqual({
       clauses: [{ op: "matches", attribute: "email", values }],
       variation: 0,

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import {
   formatKindKeys,
   formatValue,
@@ -77,19 +77,17 @@ describe("parseKindKeys", () => {
       entries: [{ contextKind: "org", values: ["acme, globex"] }],
     });
   });
-  test("names the line of a missing colon, an empty key, an invalid kind and user", () => {
-    expect(parseKindKeys("org:a\nacme")).toMatchObject({ ok: false });
-    for (const [text, line] of [
-      ["org:a\nacme", "Line 2"],
-      ["org:", "Line 1"],
-      ["\nbad kind:a", "Line 2"],
-      [":a", "Line 1"],
-      ["multi:a", "Line 1"],
-      ["user:alice", "Line 1"],
-    ] as const) {
-      const result = parseKindKeys(text);
-      expect(result.ok ? "" : result.message.slice(0, line.length + 1)).toBe(`${line}:`);
-    }
+  test.each([
+    ["org:a\nacme", "Line 2"],
+    ["org:", "Line 1"],
+    ["\nbad kind:a", "Line 2"],
+    [":a", "Line 1"],
+    ["multi:a", "Line 1"],
+    ["user:alice", "Line 1"],
+  ] as const)("%j is refused at %s", (text, line) => {
+    const result = parseKindKeys(text);
+    assert(!result.ok);
+    expect(result.message.slice(0, line.length + 1)).toBe(`${line}:`);
   });
   test("an empty text is no entries", () => {
     expect(parseKindKeys("")).toEqual({ ok: true, entries: [] });
