@@ -1,3 +1,4 @@
+import { screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { loadAudit } from "#/api/operator";
 import { signOut } from "#/api/session";
@@ -19,12 +20,9 @@ test("says when nothing matches the filters", async () => {
     cursor: null,
     page: { events: [], nextCursor: null },
   });
-  const page = await render(
-    { route: Route, path: "/audit" },
-    { url: "/audit?project=shop&flag=no-such-flag" },
-  );
-  expect(page.getByText("No event matches these filters.")).toBeTruthy();
-  expect(page.queryByRole("list", { name: "Audit trail" })).toBeNull();
+  await render({ route: Route, path: "/audit" }, { url: "/audit?project=shop&flag=no-such-flag" });
+  expect(screen.getByText("No event matches these filters.")).toBeTruthy();
+  expect(screen.queryByRole("list", { name: "Audit trail" })).toBeNull();
   expect(vi.mocked(loadAudit).mock.lastCall?.[0]?.data).toMatchObject({
     project: "shop",
     flag: "no-such-flag",

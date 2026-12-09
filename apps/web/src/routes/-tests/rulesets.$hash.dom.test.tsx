@@ -1,3 +1,4 @@
+import { screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { loadRuleset } from "#/api/operator";
 import { signOut } from "#/api/session";
@@ -27,26 +28,26 @@ function notFound(message: string, flag: string | null = null) {
 
 test("a hash the environment never served is a clear not-found, not an error page", async () => {
   notFound("The environment never served that hash.");
-  const page = await render(PAGE, { url: `/rulesets/${HASH}?project=shop&env=production` });
-  expect(page.getByText("No ruleset found for that hash")).toBeTruthy();
-  expect(page.container.textContent).toContain("The environment never served that hash.");
-  expect(page.queryByRole("heading", { name: "The server could not answer" })).toBeNull();
+  await render(PAGE, { url: `/rulesets/${HASH}?project=shop&env=production` });
+  expect(screen.getByText("No ruleset found for that hash")).toBeTruthy();
+  expect(screen.getByText(/The environment never served that hash\./)).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "The server could not answer" })).toBeNull();
 });
 
 test("a flag the hash's ruleset lacks says so, not that the hash was never served", async () => {
   notFound("That ruleset has no such flag.", "nope");
-  const page = await render(PAGE, {
+  await render(PAGE, {
     url: `/rulesets/${HASH}?project=shop&env=production&flag=nope`,
   });
-  expect(page.container.textContent).toContain("That ruleset has no such flag.");
-  expect(page.container.textContent).not.toContain("never served");
+  expect(screen.getByText(/That ruleset has no such flag\./)).toBeTruthy();
+  expect(screen.queryByText(/never served/)).toBeNull();
   expect(loadRuleset).toHaveBeenCalledWith({
     data: { project: "shop", env: "production", hash: HASH, flag: "nope" },
   });
 });
 
 test("without a project and an environment it says what is missing and asks the server nothing", async () => {
-  const page = await render(PAGE, { url: `/rulesets/${HASH}` });
-  expect(page.getByText("Which project and environment?")).toBeTruthy();
+  await render(PAGE, { url: `/rulesets/${HASH}` });
+  expect(screen.getByText("Which project and environment?")).toBeTruthy();
   expect(loadRuleset).not.toHaveBeenCalled();
 });

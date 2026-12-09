@@ -1,4 +1,4 @@
-import { within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createSegment, deleteSegment, loadSegments, saveSegment } from "#/api/operator";
 import { signOut } from "#/api/session";
@@ -24,39 +24,39 @@ beforeEach(() => {
 
 async function segments(url = URL) {
   const page = await render(PAGE, { url });
-  return { page, user: page.user };
+  return { user: page.user };
 }
 
 async function edit(key: string) {
-  const { page, user } = await segments();
-  await user.click(page.getByRole("button", { name: `Edit ${key}` }));
-  const dialog = within(page.getByRole("dialog", { name: `Edit ${key}` }));
-  return { page, user, dialog };
+  const { user } = await segments();
+  await user.click(screen.getByRole("button", { name: `Edit ${key}` }));
+  const dialog = within(screen.getByRole("dialog", { name: `Edit ${key}` }));
+  return { user, dialog };
 }
 
 test("lists segments with their counts", async () => {
-  const { page } = await segments();
+  await segments();
   expect(
-    page.getByRole("row", { name: "beta-testers 2 contexts 1 context 1 rule Edit Delete" }),
+    screen.getByRole("row", { name: "beta-testers 2 contexts 1 context 1 rule Edit Delete" }),
   ).toBeTruthy();
   expect(
-    page.getByRole("row", { name: "staff 0 contexts 0 contexts 0 rules Edit Delete" }),
+    screen.getByRole("row", { name: "staff 0 contexts 0 contexts 0 rules Edit Delete" }),
   ).toBeTruthy();
 });
 
 test("an environment with none says so, and offers to create the first", async () => {
   vi.mocked(loadSegments).mockResolvedValue({ ...scope(staging), segments: [] });
-  const { page, user } = await segments("/segments?project=shop&env=staging");
-  expect(page.getByText("No segments yet")).toBeTruthy();
-  await user.click(page.getByRole("button", { name: "Create the first segment" }));
-  expect(page.getByRole("dialog", { name: "New segment" })).toBeTruthy();
+  const { user } = await segments("/segments?project=shop&env=staging");
+  expect(screen.getByText("No segments yet")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Create the first segment" }));
+  expect(screen.getByRole("dialog", { name: "New segment" })).toBeTruthy();
 });
 
 describe("creating a segment", () => {
   test("a missing key is refused before asking, a taken key shows the server's message, and Cancel adds nothing", async () => {
-    const { page, user } = await segments();
-    await user.click(page.getByRole("button", { name: "New segment" }));
-    const dialog = within(page.getByRole("dialog", { name: "New segment" }));
+    const { user } = await segments();
+    await user.click(screen.getByRole("button", { name: "New segment" }));
+    const dialog = within(screen.getByRole("dialog", { name: "New segment" }));
     await user.click(dialog.getByRole("button", { name: "Create segment" }));
     const alerts = dialog.getAllByRole("alert").map((alert) => alert.textContent);
     expect(alerts).toContain(
@@ -77,8 +77,8 @@ describe("creating a segment", () => {
     ).toBeTruthy();
 
     await user.click(dialog.getByRole("button", { name: "Cancel" }));
-    expect(page.queryByRole("dialog")).toBeNull();
-    expect(page.getAllByRole("row")).toHaveLength(3);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByRole("row")).toHaveLength(3);
   });
 });
 
@@ -141,12 +141,12 @@ describe("editing a segment", () => {
 
 describe("deleting a segment", () => {
   test("Cancel keeps the segment and deletes nothing", async () => {
-    const { page, user } = await segments();
-    await user.click(page.getByRole("button", { name: "Delete staff" }));
-    const dialog = within(page.getByRole("dialog", { name: "Delete staff?" }));
+    const { user } = await segments();
+    await user.click(screen.getByRole("button", { name: "Delete staff" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Delete staff?" }));
     await user.click(dialog.getByRole("button", { name: "Cancel" }));
-    expect(page.queryByRole("dialog")).toBeNull();
-    expect(page.getByRole("button", { name: "Edit staff" })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit staff" })).toBeTruthy();
     expect(deleteSegment).not.toHaveBeenCalled();
   });
 
@@ -158,11 +158,11 @@ describe("deleting a segment", () => {
       failure: { kind: "error", message },
       conflict: true,
     });
-    const { page, user } = await segments();
-    await user.click(page.getByRole("button", { name: "Delete beta-testers" }));
-    const dialog = within(page.getByRole("dialog", { name: "Delete beta-testers?" }));
+    const { user } = await segments();
+    await user.click(screen.getByRole("button", { name: "Delete beta-testers" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Delete beta-testers?" }));
     await user.click(dialog.getByRole("button", { name: "Delete" }));
-    expect(await page.findByText(message)).toBeTruthy();
-    expect(page.getByRole("button", { name: "Edit beta-testers" })).toBeTruthy();
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit beta-testers" })).toBeTruthy();
   });
 });
