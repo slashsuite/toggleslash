@@ -8,10 +8,6 @@ test.beforeEach(async ({ request }) => {
   await request.post(`${API}/__reset`);
 });
 
-/**
- * Every control a page shows on its first paint, before React has attached its handlers. Each must
- * be disabled until hydration, so a click or a keystroke cannot land on a control that does nothing.
- */
 /** The shell header's controls on every page. */
 const header = (page: Page) => [
   page.getByLabel("Project"),
@@ -20,7 +16,11 @@ const header = (page: Page) => [
 /** The header with the environment picker, which environments and audit hide. */
 const headerWithEnvironment = (page: Page) => [...header(page), page.getByLabel("Environment")];
 
-/** Each page lists its header controls with its own. */
+/**
+ * Every control a page shows on its first paint, before React has attached its handlers, its header's
+ * and its own. Each must be disabled until hydration, so a click or a keystroke cannot land on a
+ * control that does nothing.
+ */
 const PAGES: {
   name: string;
   url: string;

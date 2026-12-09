@@ -25,6 +25,10 @@ async function servedCommit(request: APIRequestContext): Promise<string | undefi
 }
 
 test("the home page names a build commit", async ({ request }) => {
+  test.skip(
+    Boolean(EXPECT_COMMIT),
+    "the deployed-commit test checks the same meta and waits out the switchover (FS-204)",
+  );
   expect(await servedCommit(request), "the home page has no build-commit meta").toMatch(
     BUILD_COMMIT_PATTERN,
   );
@@ -39,10 +43,10 @@ test.describe("after the upload", () => {
       !EXPECT_COMMIT,
       "SMOKE_EXPECT_COMMIT is not set, so there is no commit to wait for (FS-204)",
     );
-    // A dropped connection or a 5xx while the edge switches over throws, and the poll tries again.
-    await expect
+    // A dropped connection or a 5xx while the edge switches over throws, and toPass tries again.
+    await expect(async () => {
+      expect(await servedCommit(request)).toBe(EXPECT_COMMIT);
       // FS-204: the same two minutes, tried every five seconds.
-      .poll(() => servedCommit(request), { timeout: COMMIT_WAIT_MS, intervals: [5_000] })
-      .toBe(EXPECT_COMMIT);
+    }).toPass({ timeout: COMMIT_WAIT_MS, intervals: [5_000] });
   });
 });

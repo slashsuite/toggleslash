@@ -57,6 +57,7 @@ test.describe("on a phone", () => {
   test("a hash never served wraps, whole, inside the screen", async ({ page }) => {
     const unknown = "0".repeat(64);
     await gotoHydrated(page, `/rulesets/${unknown}?project=shop&env=production`);
+    await expect(page.getByText("No ruleset found for that hash")).toBeVisible();
     await expect(page.getByText(unknown)).toBeVisible();
     await fitsTheScreen(page);
   });
