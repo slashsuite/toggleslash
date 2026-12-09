@@ -10,7 +10,7 @@ export interface Stack {
 }
 
 /** The header's controls: `open()` shows the pickers, Sign out and Sections on any device. */
-export interface Menu {
+interface Menu {
   open: () => Promise<void>;
 }
 
@@ -41,8 +41,8 @@ export const test = base.extend<{ stack: Stack; menu: Menu }>({
   baseURL: async ({ stack }, use) => {
     await use(stack.origin);
   },
-  menu: async ({ page }, use) => {
-    await use({ open: () => openMenu(page) });
+  menu: async ({ page, isMobile }, use) => {
+    await use({ open: () => openMenu(page, isMobile) });
   },
 });
 

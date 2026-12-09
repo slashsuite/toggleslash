@@ -106,7 +106,6 @@ export default defineConfig({
         {
           name: "phone",
           dependencies: ["setup"],
-          // Every spec runs on a phone too; the header's controls are reached through the Menu (e2e/shell.ts).
           testIgnore: /smoke\.spec\.ts/,
           use: { ...devices["iPhone 15"], browserName: "chromium", storageState: SIGNED_IN_STATE },
         },
