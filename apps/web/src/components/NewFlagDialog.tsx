@@ -78,11 +78,7 @@ function Fields({ draft, onDraft, error, onSubmit }: FieldsProps) {
           checked={draft.clientVisible}
           onChange={(checked) => onDraft({ ...draft, clientVisible: checked })}
         />
-        {error !== null && (
-          <p role="alert" data-testid="create-error">
-            {error}
-          </p>
-        )}
+        {error !== null && <p role="alert">{error}</p>}
       </Stack>
     </form>
   );

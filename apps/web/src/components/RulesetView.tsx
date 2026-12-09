@@ -32,11 +32,10 @@ function FlagCard({ flag, scope }: { flag: PastFlag; scope: Scope }) {
     <Card
       title={flag.key}
       status={
-        <Pill tone={config.on ? "positive" : "neutral"} dot data-testid={`past-on-${flag.key}`}>
+        <Pill tone={config.on ? "positive" : "neutral"} dot>
           {config.on ? "On" : "Off"}
         </Pill>
       }
-      data-testid={`past-flag-${flag.key}`}
       actions={
         <Link to="/flags/$flag" params={{ flag: flag.key }} search={scope}>
           The flag now
@@ -68,15 +67,12 @@ function FlagCard({ flag, scope }: { flag: PastFlag; scope: Scope }) {
               {variationLabel(t.variation, variations)}
             </BulletItem>
           ))}
-          {config.rules.map((rule, i) => {
-            const id = `past-rule-${flag.key}-${i}`;
-            return (
-              <BulletItem key={ruleKeys[i]} data-testid={id}>
-                Rule {i + 1}: {rule.clauses.map(describeClause).join(" and ") || "always"} →{" "}
-                {describeServe(rule.serve, variations)}
-              </BulletItem>
-            );
-          })}
+          {config.rules.map((rule, i) => (
+            <BulletItem key={ruleKeys[i]}>
+              Rule {i + 1}: {rule.clauses.map(describeClause).join(" and ") || "always"} →{" "}
+              {describeServe(rule.serve, variations)}
+            </BulletItem>
+          ))}
           <BulletItem>Otherwise: {describeServe(config.fallthrough, variations)}</BulletItem>
         </BulletList>
         <MetaList>
@@ -95,7 +91,7 @@ function members(users: string[], others: KindMembers[]): string {
 
 function SegmentCard({ segment }: { segment: PastSegment }) {
   return (
-    <Card title={`Segment ${segment.key}`} data-testid={`past-segment-${segment.key}`}>
+    <Card title={`Segment ${segment.key}`}>
       <Stack gap="xs">
         <Text>
           Included: {members(segment.included, segment.includedContexts)}. Excluded:{" "}
@@ -121,7 +117,7 @@ export function RulesetView({ project, env, hash, flag, ruleset }: Props) {
         title="Flags under a past ruleset"
         description={`${project} · ${env} · first served ${stamp(ruleset.firstServedAt)}`}
       />
-      <Text data-testid="ruleset-hash" breakWords>
+      <Text breakWords>
         Hash <code>{hash}</code>
       </Text>
       {flag !== null && (
@@ -157,7 +153,7 @@ export function RulesetNotFound({
   message,
 }: Scope & { hash: string; message: string }) {
   return (
-    <Callout tone="warn" title="No ruleset found for that hash" data-testid="ruleset-not-found">
+    <Callout tone="warn" title="No ruleset found for that hash">
       <Stack gap="xs">
         <Text breakWords>
           {message} Looked up: <code>{hash}</code> in {env} of {project}.
@@ -176,7 +172,7 @@ export function RulesetNotFound({
 /** The page needs both keys, because a hash belongs to one environment. */
 export function RulesetNeedsScope({ hash }: { hash: string }) {
   return (
-    <Callout tone="info" title="Which project and environment?" data-testid="ruleset-needs-scope">
+    <Callout tone="info" title="Which project and environment?">
       <Text breakWords>
         A hash belongs to one environment, so this page needs <code>?project=</code> and{" "}
         <code>&amp;env=</code> in its address (a trace carries both). Without them there is nothing

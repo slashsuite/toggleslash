@@ -62,7 +62,6 @@ function MetaFields({ flag, draft, problems, onDraft: edit }: FieldsProps) {
       <Field label="Name" error={at(problems, "name")?.message}>
         <Input
           disabled={!hydrated}
-          data-testid="meta-name"
           value={draft.name}
           onChange={(e) => edit({ ...draft, name: e.currentTarget.value })}
         />
@@ -70,7 +69,6 @@ function MetaFields({ flag, draft, problems, onDraft: edit }: FieldsProps) {
       <Field label="Description" error={at(problems, "description")?.message}>
         <Textarea
           disabled={!hydrated}
-          data-testid="meta-description"
           rows={2}
           value={draft.description}
           onChange={(e) => edit({ ...draft, description: e.currentTarget.value })}
@@ -79,7 +77,6 @@ function MetaFields({ flag, draft, problems, onDraft: edit }: FieldsProps) {
       <Field label="Owner" error={at(problems, "owner")?.message}>
         <Input
           disabled={!hydrated}
-          data-testid="meta-owner"
           value={draft.owner}
           onChange={(e) => edit({ ...draft, owner: e.currentTarget.value })}
         />
@@ -91,7 +88,6 @@ function MetaFields({ flag, draft, problems, onDraft: edit }: FieldsProps) {
       >
         <Input
           disabled={!hydrated}
-          data-testid="meta-tags"
           value={draft.tags}
           onChange={(e) => edit({ ...draft, tags: e.currentTarget.value })}
         />
@@ -169,21 +165,16 @@ export function MetaForm({ project, flag, onSaved }: Props) {
 
   return (
     <Section title="Details">
-      <form onSubmit={(e) => void submit(e)} noValidate data-testid="meta-form">
+      <form onSubmit={(e) => void submit(e)} noValidate>
         <Stack gap="sm">
           <MetaFields flag={flag} draft={draft} problems={problems} onDraft={edit} />
           {formError !== null && (
-            <Callout tone="danger" title="Not saved" data-testid="meta-error">
+            <Callout tone="danger" title="Not saved">
               {formError}
             </Callout>
           )}
           <Cluster gap="xs">
-            <Button
-              type="submit"
-              data-testid="save-meta"
-              disabled={!hydrated || !dirty}
-              busy={saving && "Saving"}
-            >
+            <Button type="submit" disabled={!hydrated || !dirty} busy={saving && "Saving"}>
               Save details
             </Button>
             <Button variant="ghost" disabled={!dirty || saving} onClick={() => edit(initial)}>

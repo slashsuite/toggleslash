@@ -24,7 +24,6 @@ export function SecureModeSwitch({
       busy={saving}
       disabled={!hydrated || noKey}
       hint={noKey ? "Make a signing key first." : undefined}
-      data-testid={`secure-mode-${env.key}`}
       onChange={onChange}
     />
   );
@@ -52,7 +51,6 @@ export function RowActions({
         variant="outline"
         disabled={!hydrated}
         aria-label={`Signing key for ${env.key}`}
-        data-testid={`signing-key-${env.key}`}
         onClick={() => onSigningKey(env)}
       >
         Signing key
@@ -61,7 +59,6 @@ export function RowActions({
         variant="outline"
         disabled={!hydrated}
         aria-label={`Rename ${env.key}`}
-        data-testid={`rename-${env.key}`}
         onClick={() => onRename(env)}
       >
         Rename
@@ -71,7 +68,6 @@ export function RowActions({
         tone="danger"
         disabled={!hydrated}
         aria-label={`Delete ${env.key}`}
-        data-testid={`delete-${env.key}`}
         onClick={() => onDelete(env)}
       >
         Delete

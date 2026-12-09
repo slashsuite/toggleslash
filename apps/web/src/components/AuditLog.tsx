@@ -33,7 +33,7 @@ function Filters({ environments, filters, onApply }: FilterProps) {
   }
   const filtered = filters.flag !== "" || filters.environment !== "" || filters.since !== "";
   return (
-    <form onSubmit={submit} aria-label="Filter the audit trail" data-testid="audit-filters">
+    <form onSubmit={submit} aria-label="Filter the audit trail">
       <Cluster gap="xs" align="end">
         <Field label="Flag">
           <Input
@@ -62,14 +62,13 @@ function Filters({ environments, filters, onApply }: FilterProps) {
             onChange={(e) => setDraft({ ...draft, since: e.currentTarget.value })}
           />
         </Field>
-        <Button type="submit" disabled={!hydrated} data-testid="apply-filters">
+        <Button type="submit" disabled={!hydrated}>
           Apply filters
         </Button>
         {filtered && (
           <Button
             variant="ghost"
             disabled={!hydrated}
-            data-testid="clear-filters"
             onClick={() => {
               const none = { flag: "", environment: "", since: "" };
               setDraft(none);
@@ -119,24 +118,19 @@ export function AuditLog({ project, env, environments, filters, cursor, page, on
             : "No event matches these filters."}
         </EmptyState>
       ) : (
-        <Timeline label="Audit trail" data-testid="audit-events">
+        <Timeline label="Audit trail">
           {page.events.map((event) => (
             <TimelineItem
               key={event.id}
               title={describeEvent(event)}
               time={`${stamp(event.at)}, ${event.actor}`}
-              data-testid="audit-event"
             />
           ))}
         </Timeline>
       )}
       <Cluster gap="xs">
         {cursor !== null && (
-          <Link
-            to="/audit"
-            search={{ project: project.key, env, ...nonEmpty(filters) }}
-            data-testid="audit-newest"
-          >
+          <Link to="/audit" search={{ project: project.key, env, ...nonEmpty(filters) }}>
             Back to the newest
           </Link>
         )}
@@ -144,7 +138,6 @@ export function AuditLog({ project, env, environments, filters, cursor, page, on
           <Link
             to="/audit"
             search={{ project: project.key, env, ...nonEmpty(filters), cursor: page.nextCursor }}
-            data-testid="audit-older"
           >
             Older events
           </Link>

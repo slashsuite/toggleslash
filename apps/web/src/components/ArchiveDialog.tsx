@@ -19,7 +19,7 @@ export function ArchiveDialog({ flag, onCancel, onConfirm }: ArchiveProps) {
           <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button tone="danger" data-testid="confirm-archive" onClick={() => onConfirm(flag)}>
+          <Button tone="danger" onClick={() => onConfirm(flag)}>
             Archive
           </Button>
         </>

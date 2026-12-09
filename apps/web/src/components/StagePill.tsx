@@ -5,9 +5,5 @@ import { stageOf } from "./lifecycle";
 /** A flag's lifecycle stage as a pill. */
 export function StagePill({ stage }: { stage: Lifecycle }) {
   const { label, tone } = stageOf(stage);
-  return (
-    <Pill tone={tone} data-testid="stage">
-      {label}
-    </Pill>
-  );
+  return <Pill tone={tone}>{label}</Pill>;
 }

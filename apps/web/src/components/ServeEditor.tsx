@@ -3,7 +3,7 @@ import { rolloutTotal, switchServe, type ServeDraft } from "#/targeting/draft";
 import { at, type FieldProblem } from "#/targeting/problems";
 
 interface Props {
-  /** Prefix for ids and test ids, unique on the page: `rule-0`, `fallthrough`. */
+  /** Prefix for DOM ids, unique on the page, unique on the page: `rule-0`, `fallthrough`. */
   id: string;
   label: string;
   serve: ServeDraft;
@@ -36,7 +36,6 @@ function VariationPicker({
     <Field label="Variation" htmlFor={`${id}-variation`}>
       <Select
         id={`${id}-variation`}
-        data-testid={`${id}-variation`}
         disabled={disabled}
         width="auto"
         value={String(serve.variation)}
@@ -69,7 +68,6 @@ function RolloutKind({
     >
       <Input
         id={`${id}-rollout-kind`}
-        data-testid={`${id}-rollout-kind`}
         disabled={disabled}
         width="auto"
         placeholder="user"
@@ -102,7 +100,6 @@ function RolloutEditor({
         >
           <Input
             id={`${id}-percent-${entry.variation}`}
-            data-testid={`${id}-percent-${entry.variation}`}
             disabled={disabled}
             inputMode="decimal"
             width="auto"
@@ -125,9 +122,7 @@ function RolloutEditor({
         disabled={disabled}
         onChange={onChange}
       />
-      <Text tone="muted" data-testid={`${id}-total`}>
-        Total {rolloutTotal(serve.entries) / 1000}% (it must be 100%)
-      </Text>
+      <Text tone="muted">Total {rolloutTotal(serve.entries) / 1000}% (it must be 100%)</Text>
     </Stack>
   );
 }
@@ -152,7 +147,6 @@ export function ServeEditor({
       <Field label={label} htmlFor={`${id}-kind`} error={wholeProblem?.message}>
         <Select
           id={`${id}-kind`}
-          data-testid={`${id}-kind`}
           disabled={disabled}
           width="auto"
           value={serve.kind}

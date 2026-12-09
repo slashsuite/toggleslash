@@ -30,7 +30,6 @@ function PrerequisiteRow({
       <Cluster gap="xs">
         <Select
           id={`prerequisite-${index}`}
-          data-testid={`prerequisite-${index}-flag`}
           disabled={disabled}
           width="auto"
           value={prerequisite.flagKey}
@@ -46,7 +45,6 @@ function PrerequisiteRow({
         />
         <Select
           aria-label={`Prerequisite ${index + 1} variation`}
-          data-testid={`prerequisite-${index}-variation`}
           disabled={disabled}
           width="auto"
           value={String(prerequisite.variation)}
@@ -85,7 +83,6 @@ export function PrerequisitesSection({
         <Button
           variant="outline"
           size="sm"
-          data-testid="add-prerequisite"
           disabled={disabled || siblings.length === 0}
           onClick={() =>
             onDraft({

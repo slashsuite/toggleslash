@@ -161,12 +161,7 @@ export function EditSegmentDialog({ project, environment, segment, onClose, onSa
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            type="submit"
-            form="segment-form"
-            busy={saving && "Saving"}
-            data-testid="save-segment"
-          >
+          <Button type="submit" form="segment-form" busy={saving && "Saving"}>
             Save segment
           </Button>
         </>
@@ -175,11 +170,7 @@ export function EditSegmentDialog({ project, environment, segment, onClose, onSa
       <form id="segment-form" onSubmit={(e) => void submit(e)} noValidate>
         <Stack gap="sm">
           <SegmentFields draft={draft} onChange={setDraft} rulesError={rulesError} />
-          {error !== null && (
-            <p role="alert" data-testid="segment-error">
-              {error}
-            </p>
-          )}
+          {error !== null && <p role="alert">{error}</p>}
         </Stack>
       </form>
     </Dialog>

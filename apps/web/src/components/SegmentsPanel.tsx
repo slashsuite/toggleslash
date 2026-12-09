@@ -42,7 +42,7 @@ function SegmentTable({ project, environment, segments, onEdit, onDelete }: Tabl
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
   return (
-    <Table label={`Segments in ${project.name}, ${environment.name}`} data-testid="segments">
+    <Table label={`Segments in ${project.name}, ${environment.name}`}>
       <TableHead>
         <TableRow>
           <TableHeaderCell>Key</TableHeaderCell>
@@ -54,7 +54,7 @@ function SegmentTable({ project, environment, segments, onEdit, onDelete }: Tabl
       </TableHead>
       <TableBody>
         {segments.map((segment) => (
-          <TableRow key={segment.key} data-testid={`segment-${segment.key}`}>
+          <TableRow key={segment.key}>
             <TableCell tone="strong" mono>
               {segment.key}
             </TableCell>
@@ -79,7 +79,6 @@ function SegmentTable({ project, environment, segments, onEdit, onDelete }: Tabl
                   variant="outline"
                   disabled={!hydrated}
                   aria-label={`Edit ${segment.key}`}
-                  data-testid={`edit-${segment.key}`}
                   onClick={() => onEdit(segment)}
                 >
                   Edit
@@ -89,7 +88,6 @@ function SegmentTable({ project, environment, segments, onEdit, onDelete }: Tabl
                   tone="danger"
                   disabled={!hydrated}
                   aria-label={`Delete ${segment.key}`}
-                  data-testid={`delete-${segment.key}`}
                   onClick={() => onDelete(segment)}
                 >
                   Delete
@@ -157,13 +155,13 @@ export function SegmentsPanel({ project, environment, segments, onChanged }: Pro
         title="Segments"
         description={`${project.name} · ${environment.name}`}
         actions={
-          <Button disabled={!hydrated} onClick={create} data-testid="new-segment">
+          <Button disabled={!hydrated} onClick={create}>
             New segment
           </Button>
         }
       />
       {problem !== null && (
-        <Callout tone="danger" title="That did not work" data-testid="problem">
+        <Callout tone="danger" title="That did not work">
           {problem}
         </Callout>
       )}
