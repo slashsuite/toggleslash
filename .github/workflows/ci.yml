@@ -123,7 +123,8 @@ jobs:
     if: github.ref_type != 'tag' && needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Writes the cache on a push to main, like the checks job; see the header.
+    # Writes the cache on a push to main, like the checks job; see the header. A failed web e2e run
+    # on a pull request keeps its Playwright report as an artifact (the last step).
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'moon-cache-write' || '' }}
     env:
       # The web tasks do not touch apps/server (the checks job covers it), and moon's graph
@@ -157,9 +158,24 @@ jobs:
       - name: Web deploy dry run
         working-directory: apps/web
         run: bunx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/fs-web-dry"
-      - run: bunx moon run web:test-e2e
+      - id: e2e
+        run: bunx moon run web:test-e2e
         env:
           MOON_REMOTE_TOKEN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.MOON_CACHE_WRITE_TOKEN || secrets.MOON_CACHE_READ_TOKEN }}
+      # A failed or timed-out web e2e run keeps its HTML report and traces for 7 days. Unlike the stack
+      # job, which makes its secrets per run and uploads nothing, every value here is a fixed throwaway
+      # from apps/web/e2e/constants.ts. Pull requests only: a push to main runs with the cache write
+      # token in the preview Worker's environment.
+      - name: Keep the web e2e report of a failure
+        if: (failure() || cancelled()) && steps.e2e.outcome != 'success' && steps.e2e.outcome != 'skipped' && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-e2e-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 7
+          if-no-files-found: warn
 
   # Cross-language proof (FS-23): the real server, CLI and SDK on loopback. CI is set, so a missing
   # .NET SDK fails the job instead of skipping it.
