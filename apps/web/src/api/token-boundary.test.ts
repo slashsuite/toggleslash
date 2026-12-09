@@ -28,11 +28,11 @@ describe("the admin token stays on the server", () => {
       // Build time only (vite.config.ts): reads BUILD_COMMIT, a commit sha, never a secret or the Worker's env.
       "build-commit.ts",
     ]);
-    const touching = files.filter((file) => {
-      if (!/\.(ts|tsx)$/.test(file) || /\.test\.|routeTree\.gen/.test(file)) return false;
-      const text = readFileSync(join(SRC, file), "utf8");
-      return /cloudflare:workers|client\.server|env\.server|Bearer |process\.env/.test(text);
-    });
+    const touching = files
+      .filter(isCode)
+      .filter((file) =>
+        /cloudflare:workers|client\.server|env\.server|Bearer |process\.env/.test(source(file)),
+      );
     expect(touching.filter((file) => !allowed.has(file))).toEqual([]);
   });
 
@@ -46,14 +46,7 @@ describe("the admin token stays on the server", () => {
   });
 
   test("the token is named only in the two server-only api files", () => {
-    const readers = files.filter(
-      (file) =>
-        /\.(ts|tsx)$/.test(file) &&
-        !/\.test\./.test(file) &&
-        /\[?["']?TOGGLESLASH_ADMIN_TOKEN/.test(readFileSync(join(SRC, file), "utf8")) &&
-        !file.startsWith("routes/") &&
-        file !== "components/Shell.tsx",
-    );
+    const readers = files.filter(namesAdminToken);
     // routes/ and the Shell's page copy are exempt here: they name the variable in help text (never a
     // value), and the test above checks they never import a `.server` file.
     // env.server.ts reads it; client.server.ts names it in its "is not set" message.
@@ -63,14 +56,7 @@ describe("the admin token stays on the server", () => {
 
 describe("the sign-in secrets stay on the server", () => {
   test("they are named only in server-side files and the type declaration", () => {
-    const readers = files.filter(
-      (file) =>
-        /\.(ts|tsx)$/.test(file) &&
-        !/\.test\./.test(file) &&
-        /TOGGLESLASH_(OPERATOR_PASSWORD|SESSION_SECRET)|\.sessionSecret|authSecrets/.test(
-          readFileSync(join(SRC, file), "utf8"),
-        ),
-    );
+    const readers = files.filter(namesSignInSecret);
     expect(readers.toSorted()).toEqual([
       "api/auth.server.ts",
       "api/env.server.ts",
@@ -80,8 +66,6 @@ describe("the sign-in secrets stay on the server", () => {
     ]);
   });
 });
-
-const source = (file: string): string => readFileSync(join(SRC, file), "utf8");
 
 describe("every server function is behind the session middleware", () => {
   test("it is the first function middleware, on the one Start instance", () => {
@@ -93,6 +77,30 @@ describe("every server function is behind the session middleware", () => {
     ]);
   });
 });
+
+function source(file: string): string {
+  return readFileSync(join(SRC, file), "utf8");
+}
+
+function isNonTestSource(file: string): boolean {
+  return /\.(ts|tsx)$/.test(file) && !/\.test\./.test(file);
+}
+
+function namesAdminToken(file: string): boolean {
+  return (
+    isNonTestSource(file) &&
+    /\[?["']?TOGGLESLASH_ADMIN_TOKEN/.test(source(file)) &&
+    !file.startsWith("routes/") &&
+    file !== "components/Shell.tsx"
+  );
+}
+
+function namesSignInSecret(file: string): boolean {
+  return (
+    isNonTestSource(file) &&
+    /TOGGLESLASH_(OPERATOR_PASSWORD|SESSION_SECRET)|\.sessionSecret|authSecrets/.test(source(file))
+  );
+}
 
 function isCode(file: string): boolean {
   return /\.(ts|tsx)$/.test(file) && !/\.test\.|routeTree\.gen/.test(file);

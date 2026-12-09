@@ -20,6 +20,11 @@ const SECRET = "s".repeat(32);
 const PASSWORD = "correct horse battery";
 const secrets = { password: PASSWORD, sessionSecret: SECRET };
 
+/** Another character in place of this one. */
+function swapped(character: string): string {
+  return character === "0" ? "1" : "0";
+}
+
 function requestWith(cookie: string | undefined, path = "/keys"): Request {
   return new Request(`https://dash.test${path}`, {
     headers: cookie === undefined ? {} : { cookie },
@@ -46,10 +51,10 @@ describe("the session cookie", () => {
 
   test("changing any character of it is refused", async () => {
     const value = await signSession(SECRET, NOW);
-    const tampered = Array.from(value, (character, i) => {
-      const swapped = character === "0" ? "1" : "0";
-      return `${value.slice(0, i)}${swapped}${value.slice(i + 1)}`;
-    });
+    const tampered = Array.from(
+      value,
+      (character, i) => `${value.slice(0, i)}${swapped(character)}${value.slice(i + 1)}`,
+    );
     const verdicts = await Promise.all(tampered.map((each) => verifySession(SECRET, each, NOW)));
     expect(verdicts).toEqual(tampered.map(() => false));
   });
@@ -94,20 +99,22 @@ describe("failing closed", () => {
   const value = async () => `${SESSION_COOKIE}=${await signSession(SECRET, NOW)}`;
 
   test.each([
-    ["both unset", {}, ["TOGGLESLASH_OPERATOR_PASSWORD", "TOGGLESLASH_SESSION_SECRET"]],
-    ["no password", { sessionSecret: SECRET }, ["TOGGLESLASH_OPERATOR_PASSWORD"]],
-    ["no session secret", { password: PASSWORD }, ["TOGGLESLASH_SESSION_SECRET"]],
+    ["both unset", {}, ["TOGGLESLASH_OPERATOR_PASSWORD", "TOGGLESLASH_SESSION_SECRET"], ""],
+    ["no password", { sessionSecret: SECRET }, ["TOGGLESLASH_OPERATOR_PASSWORD"], ""],
+    ["no session secret", { password: PASSWORD }, ["TOGGLESLASH_SESSION_SECRET"], PASSWORD],
     [
       "a password of 15 characters",
       { password: "p".repeat(15), sessionSecret: SECRET },
       ["TOGGLESLASH_OPERATOR_PASSWORD"],
+      "p".repeat(15),
     ],
     [
       "a session secret of 31 characters",
       { password: PASSWORD, sessionSecret: "s".repeat(31) },
       ["TOGGLESLASH_SESSION_SECRET"],
+      PASSWORD,
     ],
-  ])("%s names the variables and lets nobody in", async (_name, partial, variables) => {
+  ])("%s names the variables and lets nobody in", async (_name, partial, variables, typed) => {
     const config = { password: undefined, sessionSecret: undefined, ...partial };
     expect(configProblems(config).map((p) => p.variable)).toEqual(variables);
     expect(await hasSession(requestWith(await value()), config, NOW)).toBe(false);
@@ -115,7 +122,7 @@ describe("failing closed", () => {
     const signIn = await gate(
       new Request("https://dash.test/sign-in", {
         method: "POST",
-        body: new URLSearchParams({ password: config.password ?? "" }),
+        body: new URLSearchParams({ password: typed }),
       }),
       config,
       NOW,

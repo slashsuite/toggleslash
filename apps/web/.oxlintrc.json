@@ -2,11 +2,5 @@
   "extends": [
     "../../.oxlintrc.json",
     "../../node_modules/@slashsuite/oxlint-testing/.oxlintrc.json"
-  ],
-  "overrides": [
-    {
-      "files": ["src/**/*.test.ts"],
-      "rules": { "vitest/no-conditional-in-test": "off" }
-    }
   ]
 }

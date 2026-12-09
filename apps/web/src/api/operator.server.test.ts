@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import { ApiFailure, createAdminApi, type Fetch } from "./client.server";
 import { AUDIT_PAGE_SIZE } from "./operator.server";
 
@@ -14,6 +14,16 @@ function fakeFetch(routes: Record<string, () => Response>) {
     return Promise.resolve(route === undefined ? new Response("", { status: 404 }) : route());
   };
   return { api: createAdminApi(connection, doFetch), seen };
+}
+
+type Init = Parameters<Fetch>[1];
+
+function methodOf(init: Init): { method?: string } {
+  return init.method === undefined ? {} : { method: init.method };
+}
+
+function bodyOf(init: Init): unknown {
+  return typeof init.body === "string" ? JSON.parse(init.body) : undefined;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -39,9 +49,9 @@ describe("environments", () => {
     let seen: { method?: string; path: string; body: unknown } | undefined;
     const doFetch: Fetch = (input, init) => {
       seen = {
-        ...(init.method === undefined ? {} : { method: init.method }),
+        ...methodOf(init),
         path: new URL(input).pathname,
-        body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
+        body: bodyOf(init),
       };
       return Promise.resolve(
         json({ key: "staging", name: "Pre-production", createdAt: "2026-11-05T08:00:00Z" }),
@@ -67,7 +77,7 @@ describe("environments", () => {
     const doFetch: Fetch = (input, init) => {
       expect(init.method).toBe("PATCH");
       expect(new URL(input).pathname).toBe(path);
-      sent = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
+      sent = bodyOf(init);
       return Promise.resolve(
         json({
           key: "staging",
@@ -119,7 +129,7 @@ describe("segments", () => {
   test("creating posts an empty segment and maps the answer", async () => {
     let sent: unknown;
     const doFetch: Fetch = (input, init) => {
-      sent = typeof init.body === "string" ? JSON.parse(init.body) : null;
+      sent = bodyOf(init);
       expect(init.method).toBe("POST");
       expect(new URL(input).pathname).toBe(path);
       return Promise.resolve(
@@ -153,7 +163,7 @@ describe("segments", () => {
   test("saving sends the other kinds' members, and reading drops a malformed entry", async () => {
     let sent: unknown;
     const doFetch: Fetch = (_input, init) => {
-      sent = typeof init.body === "string" ? JSON.parse(init.body) : null;
+      sent = bodyOf(init);
       expect(init.method).toBe("PUT");
       return Promise.resolve(
         json({
@@ -249,8 +259,7 @@ describe("ruleset at a hash", () => {
   test("reads the flags with their variations, and drops every field the page does not show", async () => {
     const { api } = fakeFetch({ [`GET ${path}`]: () => json(served) });
     const answer = await api.ruleset("shop", "production", hash, null);
-    expect(answer.ok).toBe(true);
-    if (!answer.ok) return;
+    assert(answer.ok);
     expect(answer.ruleset.hash).toBe(hash);
     expect(answer.ruleset.flags[0]?.variations).toEqual(["true", '"blue"']);
     expect(answer.ruleset.flags[0]?.config.version).toBe(3);

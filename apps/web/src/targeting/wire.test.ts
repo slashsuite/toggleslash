@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import { toDraft } from "./draft.ts";
 import { parseConfig } from "./model.ts";
 import { toWire } from "./wire.ts";
@@ -86,16 +86,17 @@ describe("a config read and saved with no edit", () => {
 describe("a context kind that is blank or user", () => {
   test("sends no field on a clause or a rollout", () => {
     const config = parseConfig({ ...withKinds, version: 1 });
-    if (config === null) throw new Error("not a config");
+    assert(config !== null);
     const draft = toDraft(config, 2);
     const clause = draft.rules[0]?.clauses[0];
     const serve = draft.rules[0]?.serve;
-    if (clause === undefined || serve?.kind !== "rollout") throw new Error("fixture");
+    assert(clause !== undefined);
+    assert(serve?.kind === "rollout");
     clause.contextKind = " user ";
     serve.contextKind = "";
     const result = toWire(draft);
-    expect(result.ok).toBe(true);
-    expect(JSON.stringify(result.ok ? result.wire.rules : null)).not.toContain('"contextKind"');
+    assert(result.ok);
+    expect(JSON.stringify(result.wire.rules)).not.toContain('"contextKind"');
   });
 });
 
@@ -112,39 +113,31 @@ describe("an invalid context kind", () => {
   test("on an other-kind target is raised at its index", () => {
     expect(
       problemsOf((d) => {
-        const t = d.targets[1];
-        if (t !== undefined) t.contextKind = "bad kind";
+        d.targets[1]!.contextKind = "bad kind";
       }),
     ).toEqual(["targets[1].contextKind"]);
   });
 
-  test("on an other-kind target, blank and user are refused", () => {
-    for (const kind of ["", "user"]) {
-      expect(
-        problemsOf((d) => {
-          const t = d.targets[1];
-          if (t !== undefined) t.contextKind = kind;
-        }),
-      ).toEqual(["targets[1].contextKind"]);
-    }
+  test.each(["", "user"])("on an other-kind target, %j is refused", (kind) => {
+    expect(
+      problemsOf((d) => {
+        d.targets[1]!.contextKind = kind;
+      }),
+    ).toEqual(["targets[1].contextKind"]);
   });
 
-  test("kind and multi are reserved", () => {
-    for (const kind of ["kind", "multi"]) {
-      expect(
-        problemsOf((d) => {
-          const t = d.targets[1];
-          if (t !== undefined) t.contextKind = kind;
-        }),
-      ).toEqual(["targets[1].contextKind"]);
-    }
+  test.each(["kind", "multi"])("%s is reserved", (kind) => {
+    expect(
+      problemsOf((d) => {
+        d.targets[1]!.contextKind = kind;
+      }),
+    ).toEqual(["targets[1].contextKind"]);
   });
 
   test("on a clause is raised at its rule and clause", () => {
     expect(
       problemsOf((d) => {
-        const c = d.rules[0]?.clauses[1];
-        if (c !== undefined) c.contextKind = "a/b";
+        d.rules[0]!.clauses[1]!.contextKind = "a/b";
       }),
     ).toEqual(["rules[0].clauses[1].contextKind"]);
   });
@@ -153,7 +146,8 @@ describe("an invalid context kind", () => {
     expect(
       problemsOf((d) => {
         const s = d.rules[0]?.serve;
-        if (s?.kind === "rollout") s.contextKind = "a b";
+        assert(s?.kind === "rollout");
+        s.contextKind = "a b";
       }),
     ).toEqual(["rules[0].rollout.contextKind"]);
     expect(
