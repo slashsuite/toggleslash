@@ -8,7 +8,7 @@ dependencies = []
 
 [project.optional-dependencies]
 # `sign_context` only (secure mode): the standard library cannot read a PKCS#8 EC key or sign with ECDSA.
-signing = ["cryptography==50.0.2"]
+signing = ["cryptography==51.0.1"]
 
 [build-system]
 requires = ["setuptools>=68"]
