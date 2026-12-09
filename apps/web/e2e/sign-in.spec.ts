@@ -135,7 +135,8 @@ test.describe("signed out", () => {
   test("a tampered cookie is refused by pages and by server functions", async ({ request }) => {
     const real = signedInCookie();
     const [expiry, signature = ""] = real.value.split(".");
-    const flipped = `${signature.startsWith("0") ? "1" : "0"}${signature.slice(1)}`;
+    // The signature backwards: the same characters, so the cookie still parses, but not the signature.
+    const flipped = signature.split("").toReversed().join("");
     const cookie = `${COOKIE}=${expiry ?? ""}.${flipped}`;
 
     const page = await request.get("/", { headers: { cookie }, maxRedirects: 0 });

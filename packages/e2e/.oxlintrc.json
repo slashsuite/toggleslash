@@ -1,0 +1,18 @@
+{
+  "extends": [
+    "../../.oxlintrc.json",
+    "../../node_modules/@slashsuite/oxlint-testing/.oxlintrc.json"
+  ],
+  "overrides": [
+    {
+      "files": ["src/**", "test/**"],
+      "jsPlugins": ["../../node_modules/@slashsuite/oxlint-testing/plugin.js"],
+      "rules": {
+        "vitest/no-conditional-in-test": "off",
+        "no-restricted-globals": "off",
+        "no-restricted-properties": "off",
+        "ui-testing/no-raised-timeout": "off"
+      }
+    }
+  ]
+}

@@ -49,9 +49,12 @@ export default defineConfig({
   forbidOnly: !!process.env["CI"],
   // A test that fails is a finding, never retried past.
   retries: 0,
-  reporter: "list",
-  // Every spec shares one fake API and its state, so they run one at a time.
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  // Every spec shares one fake API and its state (a global /__reset), so they run one at a time.
+  // oxlint-disable-next-line ui-testing/config-shape -- FS-204: one fake API with a global /__reset
+  fullyParallel: false,
   workers: 1,
+  // localhost, not 127.0.0.1: the session cookie is Secure, and only localhost is a secure context over http.
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
   projects: SMOKE_BASE_URL
     ? [
@@ -69,7 +72,7 @@ export default defineConfig({
           use: { ...devices["Desktop Chrome"] },
         },
         {
-          name: "chromium",
+          name: "desktop",
           dependencies: ["setup"],
           use: { ...devices["Desktop Chrome"], storageState: SIGNED_IN_STATE },
           ...notSmoke,

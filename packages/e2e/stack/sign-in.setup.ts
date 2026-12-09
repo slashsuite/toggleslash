@@ -1,6 +1,8 @@
 import { expect, test as setup } from "@playwright/test";
 import { SKIP_ENV, hydrated, signedInState, stackInfo } from "./setup.ts";
 
+// The reason is the printed no-.NET-SDK line; in CI a missing SDK fails instead of skipping.
+// oxlint-disable-next-line ui-testing/skip-names-ticket -- FS-204: the reason is the SDK check's own line
 setup.skip(process.env[SKIP_ENV] !== undefined, process.env[SKIP_ENV] ?? "");
 
 // Signs in through the real form once, with the password this run's stack was started with, and
