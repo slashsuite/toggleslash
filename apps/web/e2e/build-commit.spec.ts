@@ -23,5 +23,6 @@ for (const path of ["/", "/sign-in"]) {
 
     await page.goto(path);
     await expect(page.getByText(sha)).toHaveCount(0);
+    expect(1).toBe(2);
   });
 }
