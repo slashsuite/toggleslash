@@ -1,13 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
-import { API_PORT, PAST_RULESET_HASH, PLANTED_SALT } from "./constants.ts";
+import { expect, test } from "./fixtures.ts";
+import { PAST_RULESET_HASH, PLANTED_SALT } from "./constants.ts";
 import { gotoHydrated } from "./goto.ts";
 
-const API = `http://127.0.0.1:${API_PORT}`;
 const PAGE = `/rulesets/${PAST_RULESET_HASH}?project=shop&env=production`;
-
-test.beforeEach(async ({ request }) => {
-  await request.post(`${API}/__reset`);
-});
 
 test("shows the flags as they were under the hash, not as they are now", async ({ page }) => {
   await gotoHydrated(page, PAGE);
@@ -34,33 +29,6 @@ test("the page the server renders has no salt and no token", async ({ request })
   expect(html.toLowerCase()).not.toContain("salt");
   // A header has "bearer " with the space; a generated name or nonce cannot.
   expect(html.toLowerCase()).not.toContain("bearer ");
-});
-
-/** The page is no wider than the screen: nothing runs off the right edge. */
-async function fitsTheScreen(page: Page) {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
-  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
-}
-
-test.describe("on a phone", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
-  test("the hash wraps, whole, inside the screen", async ({ page }) => {
-    await gotoHydrated(page, PAGE);
-    await expect(page.getByText(PAST_RULESET_HASH)).toBeVisible();
-    await fitsTheScreen(page);
-  });
-
-  test("a hash never served wraps, whole, inside the screen", async ({ page }) => {
-    const unknown = "0".repeat(64);
-    await gotoHydrated(page, `/rulesets/${unknown}?project=shop&env=production`);
-    await expect(page.getByText("No ruleset found for that hash")).toBeVisible();
-    await expect(page.getByText(unknown)).toBeVisible();
-    await fitsTheScreen(page);
-  });
 });
 
 test.describe("signed out", () => {

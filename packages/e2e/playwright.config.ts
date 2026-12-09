@@ -10,9 +10,8 @@ export default defineConfig({
   globalSetup: ["../../scripts/test-tmp-scope.ts", "./stack/setup.ts"],
   forbidOnly: !!process.env["CI"],
   retries: 0, // a flaky journey is a bug to fix, not to retry
-  // One real server and one seeded shop for the whole run, so the tests run one at a time.
-  // oxlint-disable-next-line ui-testing/config-shape -- FS-204: one dotnet server and one seeded shop
-  fullyParallel: false,
+  fullyParallel: true,
+  // One real dotnet server and one seeded shop.
   workers: 1,
   // The stack's logs on a failure, and no html report: a report could hold the run's secrets.
   // oxlint-disable-next-line ui-testing/config-shape -- FS-204: a report could hold the run's secrets

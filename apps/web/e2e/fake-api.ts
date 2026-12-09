@@ -1,7 +1,8 @@
 /**
- * A small stand-in for the C# server's admin API, for the Playwright run: `bun e2e/fake-api.ts`.
+ * A small stand-in for the C# server's admin API, for the Playwright run: `bun e2e/fake-api.ts [port]`
+ * (the port defaults to `API_PORT`). One runs per stack, each its own process, so their data stays apart.
  * It speaks only the routes the dashboard calls, keeps its data in memory, and has one control route
- * the specs use: `POST /__reset` (back to the fixture data).
+ * the specs use: `POST /__reset` (back to the fixture data), which reaches only this stack.
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { text as readText } from "node:stream/consumers";
@@ -25,6 +26,8 @@ import {
   type Body,
   type Reply,
 } from "./fake-config.ts";
+
+const LISTEN_PORT = Number(process.argv[2] ?? API_PORT);
 
 function send(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json" });
@@ -264,6 +267,6 @@ createServer((req, res) => {
       problem(res, 500, "internal", "The fake API failed.");
     },
   );
-}).listen(API_PORT, "127.0.0.1", () => {
-  process.stdout.write(`fake API on http://127.0.0.1:${API_PORT}\n`);
+}).listen(LISTEN_PORT, "127.0.0.1", () => {
+  process.stdout.write(`fake API on http://127.0.0.1:${LISTEN_PORT}\n`);
 });

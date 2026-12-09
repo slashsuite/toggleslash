@@ -1,10 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
-import { API_PORT } from "./constants.ts";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { gotoHydrated } from "./goto.ts";
-
-test.beforeEach(async ({ request }) => {
-  await request.post(`http://127.0.0.1:${API_PORT}/__reset`);
-});
 
 const environmentRow = (page: Page, name: string) =>
   page.getByRole("row", { name: new RegExp(`^${name} `) });

@@ -1,16 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
-import { API_PORT } from "./constants.ts";
+import { type Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 import { gotoHydrated } from "./goto.ts";
 
-const API = `http://127.0.0.1:${API_PORT}`;
-
-// A phone: below `md`, the header keeps the brand and the Menu, and the pickers, Sign out and the
-// sections sit in the Menu.
-test.use({ viewport: { width: 390, height: 844 } });
-
-test.beforeEach(async ({ request }) => {
-  await request.post(`${API}/__reset`);
-});
+// Run by the `phone` project: below `md`, the header keeps the brand and the Menu, and the pickers,
+// Sign out and the sections sit in the Menu.
 
 /** A section link in the dashboard nav. The nav is also in a phone menu, hidden on desktop, so match by role. */
 const section = (page: Page, label: string) =>

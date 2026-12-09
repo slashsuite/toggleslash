@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { type APIRequestContext } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
 
 // `gotoHydrated` waits on this marker, so it must be absent from what the server sends and set only
 // once React has taken over the page. If the server rendered it, every wait would pass too early.
