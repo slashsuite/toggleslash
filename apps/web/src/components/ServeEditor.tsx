@@ -3,7 +3,7 @@ import { rolloutTotal, switchServe, type ServeDraft } from "#/targeting/draft";
 import { at, type FieldProblem } from "#/targeting/problems";
 
 interface Props {
-  /** Prefix for DOM ids, unique on the page, unique on the page: `rule-0`, `fallthrough`. */
+  /** Prefix for DOM ids, unique on the page: `rule-0`, `fallthrough`. */
   id: string;
   label: string;
   serve: ServeDraft;
