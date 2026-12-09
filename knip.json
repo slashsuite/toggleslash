@@ -18,5 +18,11 @@
       "entry": ["test-service/main.ts"]
     }
   },
-  "ignoreDependencies": ["oxlint", "oxlint-tsgolint"]
+  "ignoreDependencies": [
+    "oxlint",
+    "oxlint-tsgolint",
+    "@slashsuite/oxlint-testing",
+    "eslint-plugin-playwright",
+    "eslint-plugin-testing-library"
+  ]
 }

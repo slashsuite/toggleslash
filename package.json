@@ -36,10 +36,13 @@
   },
   "devDependencies": {
     "@moonrepo/cli": "2.6.6",
+    "@slashsuite/oxlint-testing": "0.3.4",
     "@types/bun": "catalog:",
+    "eslint-plugin-playwright": "2.12.2",
+    "eslint-plugin-testing-library": "7.16.3",
     "knip": "6.49.0",
     "oxfmt": "0.80.0",
-    "oxlint": "1.95.0",
+    "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2",
     "vitest": "catalog:"

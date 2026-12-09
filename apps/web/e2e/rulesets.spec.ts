@@ -50,14 +50,14 @@ test.describe("on a phone", () => {
 
   test("the hash wraps, whole, inside the screen", async ({ page }) => {
     await gotoHydrated(page, PAGE);
-    await expect(page.getByTestId("ruleset-hash")).toContainText(PAST_RULESET_HASH);
+    await expect(page.getByText(PAST_RULESET_HASH)).toBeVisible();
     await fitsTheScreen(page);
   });
 
   test("a hash never served wraps, whole, inside the screen", async ({ page }) => {
     const unknown = "0".repeat(64);
     await gotoHydrated(page, `/rulesets/${unknown}?project=shop&env=production`);
-    await expect(page.getByTestId("ruleset-not-found")).toContainText(unknown);
+    await expect(page.getByText(unknown)).toBeVisible();
     await fitsTheScreen(page);
   });
 });

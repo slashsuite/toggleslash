@@ -11,59 +11,38 @@ const EXPECT_COMMIT = process.env["SMOKE_EXPECT_COMMIT"];
 /** How long an edge may keep serving the previous page after the upload before the check fails. */
 const COMMIT_WAIT_MS = 120_000;
 
-interface HomePage {
-  status: number;
-  seen: string | undefined;
-}
-
 const buildCommitOf = (html: string): string | undefined =>
   /<meta name="build-commit" content="([^"]*)"/.exec(html)?.[1];
 
-async function homePage(request: APIRequestContext): Promise<HomePage> {
-  // A fresh query each time, so no cache answers with an older copy of the page.
-  const response = await request.get(`/?commit-check=${crypto.randomUUID()}`, { timeout: 15_000 });
-  return {
-    status: response.status(),
-    seen: response.ok() ? buildCommitOf(await response.text()) : undefined,
-  };
+/** The commit the live home page names. A fresh query each time, so no cache answers with an older copy. */
+async function servedCommit(request: APIRequestContext): Promise<string | undefined> {
+  const response = await request.get(`/?commit-check=${crypto.randomUUID()}`, {
+    // FS-204: a request to the live edge can hang while it switches over; 15 s ends it, so the next try runs.
+    timeout: 15_000,
+  });
+  expect(response.status()).toBe(200);
+  return buildCommitOf(await response.text());
 }
 
-/** A dropped connection while the edge switches over counts as not yet, unless this is the last try. */
-async function homePageOrNotYet(request: APIRequestContext, last: boolean): Promise<HomePage> {
-  try {
-    return await homePage(request);
-  } catch (error) {
-    if (last) throw error;
-    return { status: 0, seen: undefined };
-  }
-}
-
-/** Tries again every five seconds until the page names EXPECT_COMMIT or the deadline passes. */
-async function homePageUntil(
-  request: APIRequestContext,
-  deadline: number,
-  page: HomePage,
-): Promise<HomePage> {
-  if (page.seen === EXPECT_COMMIT || Date.now() >= deadline) return page;
-  await new Promise((done) => setTimeout(done, 5_000));
-  return homePageUntil(request, deadline, await homePageOrNotYet(request, Date.now() >= deadline));
-}
-
-test("the home page names the commit it was built from", async ({ request }) => {
-  test.setTimeout(COMMIT_WAIT_MS + 30_000);
-  const deadline = Date.now() + (EXPECT_COMMIT ? COMMIT_WAIT_MS : 0);
-  // With no EXPECT_COMMIT the deadline is now, so there is one try.
-  const page = await homePageUntil(
-    request,
-    deadline,
-    await homePageOrNotYet(request, !EXPECT_COMMIT),
+test("the home page names a build commit", async ({ request }) => {
+  expect(await servedCommit(request), "the home page has no build-commit meta").toMatch(
+    BUILD_COMMIT_PATTERN,
   );
-  expect(page.status).toBe(200);
-  expect(page.seen, "the home page has no build-commit meta").toBeDefined();
-  expect(page.seen).toMatch(BUILD_COMMIT_PATTERN);
-  if (EXPECT_COMMIT)
-    expect(
-      page.seen,
-      `the live home page names ${page.seen}, not the deployed ${EXPECT_COMMIT}`,
-    ).toBe(EXPECT_COMMIT);
+});
+
+test.describe("after the upload", () => {
+  // FS-204: an edge may keep serving the previous page for up to two minutes after the upload.
+  test.describe.configure({ timeout: COMMIT_WAIT_MS + 30_000 });
+
+  test("the home page names the deployed commit", async ({ request }) => {
+    test.skip(
+      !EXPECT_COMMIT,
+      "SMOKE_EXPECT_COMMIT is not set, so there is no commit to wait for (FS-204)",
+    );
+    // A dropped connection or a 5xx while the edge switches over throws, and the poll tries again.
+    await expect
+      // FS-204: the same two minutes, tried every five seconds.
+      .poll(() => servedCommit(request), { timeout: COMMIT_WAIT_MS, intervals: [5_000] })
+      .toBe(EXPECT_COMMIT);
+  });
 });

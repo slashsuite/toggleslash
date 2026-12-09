@@ -18,7 +18,10 @@ const section = (page: Page, label: string) =>
     .getByRole("navigation", { name: "Sections" })
     .getByRole("link", { name: label, exact: true });
 
-/** The Menu button in the phone header. Its panel opens when it is clicked. */
+/**
+ * The Menu in the phone header. Its panel opens when it is clicked. The trigger from @hackcove/ui-react
+ * has no button role yet (reported there), so it is matched by its exact text.
+ */
 const openMenu = (page: Page) => page.getByText("Menu", { exact: true }).click();
 
 test("the phone menu switches the environment and stays on the page", async ({ page }) => {

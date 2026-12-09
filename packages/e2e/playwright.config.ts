@@ -10,7 +10,12 @@ export default defineConfig({
   globalSetup: ["../../scripts/test-tmp-scope.ts", "./stack/setup.ts"],
   forbidOnly: !!process.env["CI"],
   retries: 0, // a flaky journey is a bug to fix, not to retry
+  // One real server and one seeded shop for the whole run, so the tests run one at a time.
+  // oxlint-disable-next-line ui-testing/config-shape -- FS-204: one dotnet server and one seeded shop
+  fullyParallel: false,
   workers: 1,
+  // The stack's logs on a failure, and no html report: a report could hold the run's secrets.
+  // oxlint-disable-next-line ui-testing/config-shape -- FS-204: a report could hold the run's secrets
   reporter: [["list"], ["./stack/logs-reporter.ts"]],
   // The journey took 2.4 s here (2026-11-15), and the old ten-step one 5.3 s on CI's runner: a
   // limit of ten times the slower still ends a hung run in a minute. The stack starts in globalSetup,
@@ -19,7 +24,7 @@ export default defineConfig({
   // The longest wait is from the save to the browser SDK's table repainting (the stream, then the
   // change signal and a fresh evaluate), well under the whole 2.4 s here; 15 s leaves CI room.
   expect: { timeout: 15_000 },
-  use: { ...devices["Desktop Chrome"] },
+  use: { ...devices["Desktop Chrome"], trace: "retain-on-failure" },
   projects: [
     // Signs in through the real form once; the journey starts from the session it saves.
     { name: "setup", testMatch: /sign-in\.setup\.ts/ },

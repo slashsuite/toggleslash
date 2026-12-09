@@ -46,13 +46,10 @@ export const SKIP_ENV = "TOGGLESLASH_STACK_SKIP";
 
 /**
  * Resolves once the dashboard's root has set `data-hydrated` on `<html>`, which it does only after React
- * hydrated: a click before it could land on a button with no handler yet. The root element has no role or
- * name to find it by, so this reads the attribute in the page.
+ * hydrated: a click before it could land on a button with no handler yet. It is the app's ready marker.
  */
 export async function hydrated(page: Page): Promise<void> {
-  await expect
-    .poll(() => page.evaluate<boolean>("document.documentElement.hasAttribute('data-hydrated')"))
-    .toBe(true);
+  await expect(page.locator("html[data-hydrated]")).toBeAttached();
 }
 
 /** The stack's logs, for `logs-reporter.ts` to print when the run fails. */

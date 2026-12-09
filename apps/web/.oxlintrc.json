@@ -1,0 +1,22 @@
+{
+  "extends": [
+    "../../.oxlintrc.json",
+    "../../node_modules/@slashsuite/oxlint-testing/.oxlintrc.json"
+  ],
+  "overrides": [
+    {
+      "files": ["src/**"],
+      "jsPlugins": [
+        "../../node_modules/@slashsuite/oxlint-testing/plugin.js",
+        "eslint-plugin-testing-library"
+      ],
+      "rules": {
+        "vitest/no-conditional-in-test": "off",
+        "testing-library/prefer-screen-queries": "off",
+        "testing-library/no-container": "off",
+        "ui-testing/testid-needs-reason": "off",
+        "ui-testing/no-node-access": "off"
+      }
+    }
+  ]
+}

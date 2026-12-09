@@ -14,13 +14,14 @@ const sha = expected.replace(/-dirty$/, "");
 
 for (const path of ["/", "/sign-in"]) {
   test(`${path} carries the build commit in its head and nowhere visible`, async ({ page }) => {
+    // The head is read as data, from the HTML the server sends.
+    const served = await page.request.get(path);
+    expect(served.status()).toBe(200);
+    const head = (await served.text()).split("</head>")[0] ?? "";
+    const metas = [...head.matchAll(/<meta name="build-commit" content="([^"]*)"/g)];
+    expect(metas.map((meta) => meta[1])).toEqual([expected]);
+
     await page.goto(path);
-
-    const metas = page.locator("head meta[name='build-commit']");
-    await expect(metas).toHaveCount(1);
-    await expect(metas).toHaveAttribute("content", expected);
-
-    const visible = await page.locator("body").innerText();
-    expect(visible).not.toContain(sha);
+    await expect(page.getByText(sha)).toHaveCount(0);
   });
 }

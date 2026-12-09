@@ -121,25 +121,33 @@ export function parseConfig(raw: unknown): Config | null {
   return {
     on: raw["on"],
     offVariation: typeof raw["offVariation"] === "number" ? whole(raw["offVariation"]) : null,
-    targets: array(raw["targets"]).map((t) => ({
-      variation: whole(t["variation"]),
-      contextKeys: Array.isArray(t["contextKeys"])
-        ? t["contextKeys"].filter((k) => typeof k === "string")
-        : [],
-      ...kindOf(t),
-    })),
+    targets: array(raw["targets"]).map((t) =>
+      Object.assign(
+        {
+          variation: whole(t["variation"]),
+          contextKeys: Array.isArray(t["contextKeys"])
+            ? t["contextKeys"].filter((k) => typeof k === "string")
+            : [],
+        },
+        kindOf(t),
+      ),
+    ),
     prerequisites: array(raw["prerequisites"]).map((p) => ({
       flagKey: typeof p["flagKey"] === "string" ? p["flagKey"] : "",
       variation: whole(p["variation"]),
     })),
     rules: array(raw["rules"]).map((r) => ({
-      clauses: array(r["clauses"]).map((c) => ({
-        op: typeof c["op"] === "string" ? c["op"] : "in",
-        attribute: typeof c["attribute"] === "string" ? c["attribute"] : "",
-        values: clauseValues(c["values"]),
-        negate: c["negate"] === true,
-        ...kindOf(c),
-      })),
+      clauses: array(r["clauses"]).map((c) =>
+        Object.assign(
+          {
+            op: typeof c["op"] === "string" ? c["op"] : "in",
+            attribute: typeof c["attribute"] === "string" ? c["attribute"] : "",
+            values: clauseValues(c["values"]),
+            negate: c["negate"] === true,
+          },
+          kindOf(c),
+        ),
+      ),
       serve: parseServe(r),
     })),
     fallthrough: parseServe(raw["fallthrough"]),

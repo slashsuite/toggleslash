@@ -12,18 +12,25 @@ test.beforeEach(async ({ request }) => {
  * Every control a page shows on its first paint, before React has attached its handlers. Each must
  * be disabled until hydration, so a click or a keystroke cannot land on a control that does nothing.
  */
-/** Each page's shell header is checked too. Pages that hide the environment picker (environments, audit) are marked. */
+/** The shell header's controls on every page. */
+const header = (page: Page) => [
+  page.getByLabel("Project"),
+  page.getByRole("button", { name: "Sign out" }),
+];
+/** The header with the environment picker, which environments and audit hide. */
+const headerWithEnvironment = (page: Page) => [...header(page), page.getByLabel("Environment")];
+
+/** Each page lists its header controls with its own. */
 const PAGES: {
   name: string;
   url: string;
-  environmentPicker: boolean;
   controls: (page: Page) => Locator[];
 }[] = [
   {
     name: "/",
     url: "/",
-    environmentPicker: true,
     controls: (page) => [
+      ...headerWithEnvironment(page),
       page.getByRole("button", { name: "New flag" }),
       page.getByLabel("Search flags"),
       page.getByRole("radio", { name: "Archived" }),
@@ -34,8 +41,8 @@ const PAGES: {
   {
     name: "/?archived=true",
     url: "/?archived=true",
-    environmentPicker: true,
     controls: (page) => [
+      ...headerWithEnvironment(page),
       page.getByRole("button", { name: "Restore Old banner" }),
       page.getByRole("button", { name: "Delete Old banner" }),
     ],
@@ -43,8 +50,8 @@ const PAGES: {
   {
     name: "/environments",
     url: "/environments?project=shop&env=production",
-    environmentPicker: false,
     controls: (page) => [
+      ...header(page),
       page.getByRole("button", { name: "New environment" }),
       page.getByRole("button", { name: "Rename production" }),
       page.getByRole("button", { name: "Signing key for production" }),
@@ -53,8 +60,8 @@ const PAGES: {
   {
     name: "/segments",
     url: "/segments?project=shop&env=production",
-    environmentPicker: true,
     controls: (page) => [
+      ...headerWithEnvironment(page),
       page.getByRole("button", { name: "New segment" }),
       page.getByRole("button", { name: "Edit beta-testers" }),
     ],
@@ -62,8 +69,8 @@ const PAGES: {
   {
     name: "/keys",
     url: "/keys?project=shop&env=production",
-    environmentPicker: true,
     controls: (page) => [
+      ...headerWithEnvironment(page),
       page.getByRole("button", { name: "New key" }),
       page.getByRole("button", { name: "Revoke Backend" }),
     ],
@@ -71,12 +78,11 @@ const PAGES: {
   {
     name: "/audit",
     url: "/audit?project=shop",
-    environmentPicker: false,
-    controls: (page) => [page.getByRole("button", { name: "Apply filters" })],
+    controls: (page) => [...header(page), page.getByRole("button", { name: "Apply filters" })],
   },
 ];
 
-for (const { name, url, environmentPicker, controls } of PAGES) {
+for (const { name, url, controls } of PAGES) {
   test(`${name}: its controls are disabled until React hydrates, then enabled`, async ({
     page,
   }) => {
@@ -84,9 +90,7 @@ for (const { name, url, environmentPicker, controls } of PAGES) {
 
     // The default wait is the load event, which held module scripts block.
     await page.goto(url, { waitUntil: "commit" });
-    const header = [page.getByLabel("Project"), page.getByRole("button", { name: "Sign out" })];
-    if (environmentPicker) header.push(page.getByLabel("Environment"));
-    const shown = [...header, ...controls(page)];
+    const shown = controls(page);
     await Promise.all(shown.map((control) => expect(control).toBeVisible()));
     await Promise.all(shown.map((control) => expect(control).toBeDisabled()));
     expect(held.length).toBeGreaterThan(0);
