@@ -1,6 +1,6 @@
 # ToggleSlash facts
 
-Checked against main at 8e1fa73 on 2026-12-01.
+Checked against main at 056fcb9 on 2026-12-11.
 
 ## What it is
 ToggleSlash is a feature flag service you run yourself: it decides which users see which version of a feature, and you change those decisions from a command line or a web dashboard while the application runs. It is early (alpha), and its npm packages are at version 0.2.0.
@@ -34,6 +34,7 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `sdk-env-overrides`: every server SDK (TypeScript, and Python, Go, Java, C# and Ruby in `sdks/`) lets a `TGL_FLAG_<KEY>` environment variable pin a flag to a value in that process, read once when the client is made, and the `toggleslash flags variations` command prints the variable for each of a flag's variations.
 - `browser-sdk`: the browser SDK asks the server to evaluate flags for one context, caches the answer and updates it when flags change.
 - `openfeature-provider`: an OpenFeature provider for server-side TypeScript wraps the TypeScript server SDK.
+- `openfeature-web-provider`: an OpenFeature web provider for the browser wraps the browser SDK; it is packaged at 0.2.0 and not yet published on npm.
 - `opentelemetry-tracing`: an SDK hook adds each flag evaluation and the ruleset hash to the active OpenTelemetry trace.
 - `other-server-sdks`: server SDKs for Python, Go, Java, C# and Ruby evaluate flags locally and pass the shared conformance tests, the environment override scenarios included; none is published, so they are used from a checkout of this repository.
 - `example-app`: an example shop checkout uses the server and browser SDKs, and `bun run stack` starts it with the server, seeded flags and the dashboard on one machine.

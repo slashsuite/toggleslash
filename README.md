@@ -32,6 +32,7 @@ Every feature, with where it lives in the source: [FEATURES.md](FEATURES.md).
 | `packages/sdk` | the TypeScript server SDK (`@slashsuite/toggleslash-sdk` on npm, published by `release.yml`) |
 | `packages/sdk-browser` | the browser SDK: the server evaluates for one context, the SDK caches the answer and follows changes (`@slashsuite/toggleslash-sdk-browser` on npm) |
 | `packages/sdk-openfeature` | an OpenFeature provider over the server SDK (`@slashsuite/toggleslash-sdk-openfeature` on npm) |
+| `packages/sdk-openfeature-web` | an OpenFeature web provider over the browser SDK (`@slashsuite/toggleslash-sdk-openfeature-web`, packaged for npm) |
 | `packages/sdk-otel` | puts the server SDK's evaluations and the ruleset hash on OpenTelemetry traces (`@slashsuite/toggleslash-sdk-otel` on npm) |
 | `packages/sdk-conformance` | the SDK conformance harness: runs the shared scenarios and vectors against any server SDK's test service |
 | `sdks/` | server SDKs for Go, Python, Java, C# and Ruby, each with its own CI workflow (see [`sdks/README.md`](sdks/README.md)) |

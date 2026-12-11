@@ -4,7 +4,6 @@ import {
   type EvaluationDetails,
   type FlagValue,
   InMemoryProvider,
-  type JsonValue,
   OpenFeature,
   ProviderEvents,
   StandardResolutionReasons,
@@ -18,7 +17,7 @@ const ANSWER: Answer = {
   "new-checkout": served(true, 0),
   "banner-text": served("Free shipping today", 1),
   "max-items": served(12, 2),
-  "theme": served({ accent: "teal", dense: false }, 0),
+  theme: served({ accent: "teal", dense: false }, 0),
 };
 
 /** The same flags for the in-memory provider: each serves the value the evaluate answer above carries. */
@@ -30,7 +29,7 @@ const IN_MEMORY = {
     disabled: false,
   },
   "max-items": { variants: { few: 3, many: 12 }, defaultVariant: "many", disabled: false },
-  "theme": {
+  theme: {
     variants: { teal: { accent: "teal", dense: false } },
     defaultVariant: "teal",
     disabled: false,
@@ -44,7 +43,7 @@ function readFlags(client: Client) {
     checkout: client.getBooleanValue("new-checkout", false),
     banner: client.getStringValue("banner-text", ""),
     maxItems: client.getNumberValue("max-items", 1),
-    theme: client.getObjectValue<JsonValue>("theme", {}),
+    theme: client.getObjectValue("theme", {}),
     details: { value: details.value, errorCode: details.errorCode },
   };
 }

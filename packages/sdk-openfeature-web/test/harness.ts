@@ -2,7 +2,7 @@ import { ToggleSlashWebProvider, type ToggleSlashWebProviderOptions } from "../s
 import { FakeClock } from "./fake-clock.ts";
 import { type Answer, FakeServer } from "./fake-server.ts";
 
-export const URL_BASE = "https://flags.example.com";
+const URL_BASE = "https://flags.example.com";
 
 export interface Harness {
   clock: FakeClock;

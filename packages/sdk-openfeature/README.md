@@ -59,5 +59,5 @@ On an `ERROR` reason the `errorMessage` is the SDK's own code.
 ## What it does not do
 
 - No provider events: a ruleset change does not emit `ConfigurationChanged`.
-- Server side only. There is no web provider and no provider for another language.
+- Server side only. In the browser, use the web provider, [`@slashsuite/toggleslash-sdk-openfeature-web`](../sdk-openfeature-web/README.md). There is no provider for another language.
 - No `flagMetadata`, no `track`, no hooks.

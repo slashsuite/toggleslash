@@ -161,6 +161,14 @@ signature. With secure mode off, a signature sent is ignored.
 key fail from that moment, so in alpha rotation is a cut-over: deploy the new private key to the application's server
 as you rotate, and pages re-identify with fresh signatures. Turning secure mode off keeps the key.
 
+## OpenFeature
+
+`@slashsuite/toggleslash-sdk-openfeature-web` (`packages/sdk-openfeature-web`) is an OpenFeature web provider over this
+client: `new ToggleSlashWebProvider(options)` takes these options without `context` and `signature`, makes the client
+from OpenFeature's context, and calls `identify` when that context changes. See its
+[README](../packages/sdk-openfeature-web/README.md) for the context, reason and error mapping, bootstrap values and
+`sign`.
+
 ## Shared code
 
 The signal parser, the usage reporter, the clock and the HTTP helpers are the server SDK's own modules, exported as

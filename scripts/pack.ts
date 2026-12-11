@@ -1,5 +1,5 @@
 /**
- * Builds and packs the six npm packages for a release: `bun scripts/pack.ts [--out <dir>]`.
+ * Builds and packs the seven npm packages for a release: `bun scripts/pack.ts [--out <dir>]`.
  *
  * In this repo every library package's `exports` point at its TypeScript source, and the apps, tests and
  * the stack rely on that. What npm gets is a staged copy instead: per library package, `tsc -p
@@ -32,7 +32,14 @@ const ROOT = resolve(import.meta.dirname, "..");
 const REPOSITORY = "git+https://github.com/slashsuite/toggleslash.git";
 
 /** Publish order: every package comes after the packages it depends on. */
-const LIBRARIES = ["engine", "sdk", "sdk-browser", "sdk-otel", "sdk-openfeature"] as const;
+const LIBRARIES = [
+  "engine",
+  "sdk",
+  "sdk-browser",
+  "sdk-openfeature-web",
+  "sdk-otel",
+  "sdk-openfeature",
+] as const;
 const CLI = "cli";
 
 type Manifest = Record<string, unknown> & {
@@ -100,7 +107,7 @@ function assertPublishable(manifest: Record<string, unknown>) {
 const versions = [...new Set([...LIBRARIES, CLI].map((dir) => readManifest(dir).version))];
 const [version] = versions;
 if (version === undefined || versions.length !== 1)
-  throw new Error(`pack: the six packages are not at one version: ${versions.join(", ")}`);
+  throw new Error(`pack: the seven packages are not at one version: ${versions.join(", ")}`);
 // `--version` prints the engine's own constant next to the CLI's version, so it moves with them.
 if (ENGINE_VERSION !== version)
   throw new Error(`pack: ENGINE_VERSION is ${ENGINE_VERSION}, the packages are at ${version}`);
