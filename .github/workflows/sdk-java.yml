@@ -42,7 +42,7 @@ jobs:
       # sdks/java/mise.toml pins. Limited to those four tools by install_args;
       # the job's MISE_DISABLE_TOOLS keeps the root .tool-versions (.NET, a second Bun) out of `mise exec`
       # in bin/lint and bin/test too. One file names the versions, which actions/setup-java would split from the two lint tools.
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           working_directory: sdks/java
           install_args: java maven checkstyle google-java-format
