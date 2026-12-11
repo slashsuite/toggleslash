@@ -82,7 +82,7 @@ and removed, so the volume does not fill with old backups. A daily backup from t
 the directory that holds `compose.yaml` (here `/srv/toggleslash`; `%` must be escaped in a crontab):
 
 ```cron
-15 3 * * * cd /srv/toggleslash && b="toggleslash-$(date +\%Y\%m\%d).db" && docker compose exec -T server dotnet ToggleSlash.Server.dll backup "/data/backups/$b" && docker compose cp "server:/data/backups/$b" "/var/backups/toggleslash/$b" && docker compose exec -T server rm "/data/backups/$b"
+15 3 * * * mkdir -p /var/backups/toggleslash && cd /srv/toggleslash && b="toggleslash-$(date +\%Y\%m\%d).db" && docker compose exec -T server dotnet ToggleSlash.Server.dll backup "/data/backups/$b" && docker compose cp "server:/data/backups/$b" "/var/backups/toggleslash/$b" && docker compose exec -T server rm "/data/backups/$b"
 ```
 
 A backup contains SDK key hashes, so treat it as sensitive.

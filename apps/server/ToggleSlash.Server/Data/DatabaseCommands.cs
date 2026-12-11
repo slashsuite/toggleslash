@@ -36,7 +36,7 @@ public static class DatabaseCommands
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
-        if (args is not [var outArgument, ..] || outArgument.StartsWith('-'))
+        if (args is not [var outArgument, ..] || string.IsNullOrWhiteSpace(outArgument) || outArgument.StartsWith('-'))
         {
             error.WriteLine(BackupUsage);
             return 2;
@@ -102,7 +102,7 @@ public static class DatabaseCommands
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
-        if (args is not [var path] || path.StartsWith('-'))
+        if (args is not [var path] || string.IsNullOrWhiteSpace(path) || path.StartsWith('-'))
         {
             error.WriteLine(VerifyUsage);
             return 2;
@@ -191,11 +191,19 @@ public static class DatabaseCommands
         return connection;
     }
 
+    /// <summary>Best effort: when the copy could not be made at all, there is nothing to remove and nothing to say.</summary>
     private static void Remove(string target)
     {
         foreach (var file in new[] { target, $"{target}-journal", $"{target}-wal", $"{target}-shm" })
         {
-            File.Delete(file);
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The directory is missing or not ours, so no copy was written there.
+            }
         }
     }
 }

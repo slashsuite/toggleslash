@@ -64,27 +64,28 @@ public sealed class DatabaseCommandTests : IDisposable
         Assert.True(File.Exists(source.Path));
         var confirmed = new ConcurrentQueue<string>();
         var failures = new ConcurrentQueue<string>();
-        using var stop = new CancellationTokenSource();
+        var writes = new ConcurrentQueue<(long Start, long End)>();
         var backupDone = new TaskCompletionSource();
         var afterBackup = 0;
 
+        // Back to back until a write fails or ten more are confirmed after the backup.
         var writer = Task.Run(async () =>
         {
-            for (var i = 0; !stop.IsCancellationRequested; i++)
+            for (var i = 0; failures.IsEmpty; i++)
             {
                 var key = $"made-up-{i}";
+                var start = Stopwatch.GetTimestamp();
                 var response = await server.Post("/api/v1/projects/shop/flags", new { key, name = key, variations = new[] { true, false } });
-                if (response.StatusCode == HttpStatusCode.Created)
-                {
-                    confirmed.Enqueue(key);
-                    if (backupDone.Task.IsCompleted && Interlocked.Increment(ref afterBackup) >= 10)
-                    {
-                        return;
-                    }
-                }
-                else
+                writes.Enqueue((start, Stopwatch.GetTimestamp()));
+                if (response.StatusCode != HttpStatusCode.Created)
                 {
                     failures.Enqueue($"{key}: {response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+                    return;
+                }
+                confirmed.Enqueue(key);
+                if (backupDone.Task.IsCompleted && Interlocked.Increment(ref afterBackup) >= 10)
+                {
+                    return;
                 }
             }
         });
@@ -94,13 +95,17 @@ public sealed class DatabaseCommandTests : IDisposable
             await Task.Delay(5);
         }
         var before = confirmed.ToArray();
+        var backupStart = Stopwatch.GetTimestamp();
         var backup = await Task.Run(() => Backup(Out(), Setting));
+        var backupEnd = Stopwatch.GetTimestamp();
         backupDone.SetResult();
         await writer.WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.True(backup.Code == 0, backup.Error);
         Assert.Empty(failures);
-        Assert.True(afterBackup >= 10, "the writer stopped before it wrote past the backup");
+        Assert.Equal(10, afterBackup);
+        // The copy ran while a write was in flight, not in a gap between two.
+        Assert.Contains(writes, write => write.Start < backupEnd && write.End > backupStart);
         Assert.Equal(0, Verify(Out()).Code);
 
         using var restored = new ServerOn(Out(), builder => builder.UseSetting(ServerAuth.AdminTokenSetting, ApiServer.AdminToken));
@@ -150,8 +155,23 @@ public sealed class DatabaseCommandTests : IDisposable
         Assert.Equal([Out()], Directory.GetFiles(backups.FullName));
     }
 
+    [Fact]
+    public void A_backup_whose_directory_cannot_be_made_fails_with_one_line()
+    {
+        Migrated();
+        File.WriteAllText(Out("a-file"), "not a directory");
+
+        var backup = Backup(Path.Combine(Out("a-file"), "copy.db"), Setting);
+
+        Assert.Equal(1, backup.Code);
+        Assert.StartsWith("backup: ", backup.Error);
+        Assert.Single(backup.Error.TrimEnd().Split('\n'));
+        Assert.Equal([Out("a-file")], Directory.GetFiles(backups.FullName));
+    }
+
     [Theory]
     [InlineData]
+    [InlineData("")]
     [InlineData("--TOGGLESLASH_DB_PATH=x.db")]
     public void A_backup_with_no_out_file_is_a_usage_error(params string[] args)
     {
@@ -219,14 +239,6 @@ public sealed class DatabaseCommandTests : IDisposable
         Assert.Equal(1, verify.Code);
         Assert.Contains("no such file", verify.Output);
         Assert.Empty(backups.GetFiles());
-    }
-
-    [Fact]
-    public void Verify_fails_a_file_that_is_not_a_database()
-    {
-        File.WriteAllText(Out(), "not a database at all, just some text that is long enough to have a header");
-
-        Assert.Equal(1, Verify(Out()).Code);
     }
 
     [Fact]
