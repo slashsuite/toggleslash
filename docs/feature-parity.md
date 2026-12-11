@@ -13,9 +13,9 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 
 | Metric | ToggleSlash | LD | Unleash | Flagsmith | GrowthBook | Split | Optimizely | PostHog | ConfigCat |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ✅ yes | 30 | 65 | 44 | 44 | 42 | 48 | 39 | 38 | 31 |
+| ✅ yes | 31 | 65 | 44 | 44 | 42 | 48 | 39 | 38 | 31 |
 | 🟡 partial | 12 | 0 | 14 | 16 | 19 | 12 | 21 | 20 | 19 |
-| ❌ no | 26 | 3 | 10 | 8 | 7 | 8 | 8 | 10 | 18 |
+| ❌ no | 26 | 4 | 11 | 9 | 8 | 9 | 9 | 11 | 19 |
 
 ## Matrix
 
@@ -107,6 +107,7 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Self-hosted | ✅ | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ |
 | Open source | 🟡 | ❌ | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ |
 | HA and shared database | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Online backup and verify | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Rate limits | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Security headers, body limits and timeouts | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Terraform provider | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
@@ -212,6 +213,7 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Self-hosted | ✅ | `path:apps/server/Dockerfile`<br>`path:compose.yaml`<br>`doc:docs/self-hosting.md`<br>`path:apps/web/wrangler.jsonc`<br>`doc:docs/dashboard-hosting.md`<br>`test:apps/web/src/api/access.server.test.ts` |
 | Open source | 🟡 | `path:LICENSE`<br>Source available under the Elastic License 2.0, which is not an OSI open-source licence: no hosted or managed service for third parties. |
 | HA and shared database | ❌ | SQLite and one process per database; the in-memory lock and notifier do not cross processes. |
+| Online backup and verify | ✅ | `path:apps/server/ToggleSlash.Server/Data/DatabaseCommands.cs`<br>`test:apps/server/ToggleSlash.Server.Tests/DatabaseCommandTests.cs`<br>`doc:docs/self-hosting.md`<br>Two commands of the server binary, backup and verify, run from a shell on the host; there is no backup or restore route in the API and no restore command (a restore is a cold copy into a stopped server). Not compared with other vendors. |
 | Rate limits | ✅ | `path:apps/server/ToggleSlash.Server/Limits/RequestLimiter.cs`<br>`doc:docs/self-hosting.md`<br>`test:apps/server/ToggleSlash.Server.Tests/RateLimitTests.cs`<br>`test:packages/sdk/test/rate-limit.test.ts`<br>In memory, one process; a restart resets the counts. No per-route admin limits or per-plan quotas. Only LaunchDarkly was read for this row; the other vendors' cells are not assessed. |
 | Security headers, body limits and timeouts | ✅ | `path:apps/server/ToggleSlash.Server/Hardening/SecurityHeaders.cs`<br>`path:apps/server/ToggleSlash.Server/Hardening/RequestLimits.cs`<br>`path:apps/web/src/api/security-headers.server.ts`<br>`test:apps/server/ToggleSlash.Server.Tests/HardeningTests.cs`<br>`test:apps/server/ToggleSlash.Server.Tests/CorsTests.cs`<br>`test:apps/web/e2e/security-headers.spec.ts`<br>`doc:docs/self-hosting.md`<br>No HSTS from either: terminate TLS in front and set it there. Request timeouts are cooperative: a handler that ignores its cancellation token runs to completion. Not compared with other vendors. |
 | Terraform provider | ❌ | none |

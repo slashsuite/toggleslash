@@ -60,8 +60,35 @@ volume, and with it every flag: do that only when you mean it.
 ## Backup
 
 Everything the server knows is in one SQLite file, `/data/toggleslash.db`, in the `toggleslash-data`
-volume. The database runs in WAL mode, so a copy taken while the server is writing can miss recent
-changes. Stop the server, copy the volume's contents, start it again:
+volume. The server image has two commands beside the server itself, `backup` and `verify`. Each runs in
+place of the server and exits; anything else as the first argument starts the server as usual.
+
+**Online backup, the usual way.** `backup <out-file>` copies the database while the server runs and keeps
+serving. It uses SQLite's `VACUUM INTO` on a connection of its own, which reads one consistent snapshot and
+does not block the server's writes. It writes a new file only: it refuses an out file that already exists,
+and creates the out file's directory when there is none. The copy is one file (no `-wal` or `-shm` beside
+it), and it is verified (below) before it is kept; a copy that fails is removed and the command exits 1.
+On success it prints the out path, its size in bytes and the latest migration it holds, and exits 0.
+
+```bash
+backup="toggleslash-$(date +%Y%m%d-%H%M%S).db"
+docker compose exec server dotnet ToggleSlash.Server.dll backup "/data/backups/$backup"
+docker compose cp "server:/data/backups/$backup" "./$backup"
+docker compose exec server rm "/data/backups/$backup"
+```
+
+The copy is written into the volume first, because the command runs inside the container, then copied out
+and removed, so the volume does not fill with old backups. A daily backup from the host's crontab, run from
+the directory that holds `compose.yaml` (here `/srv/toggleslash`; `%` must be escaped in a crontab):
+
+```cron
+15 3 * * * cd /srv/toggleslash && b="toggleslash-$(date +\%Y\%m\%d).db" && docker compose exec -T server dotnet ToggleSlash.Server.dll backup "/data/backups/$b" && docker compose cp "server:/data/backups/$b" "/var/backups/toggleslash/$b" && docker compose exec -T server rm "/data/backups/$b"
+```
+
+A backup contains SDK key hashes, so treat it as sensitive.
+
+**Cold backup, the fallback.** If the server will not start, or the online backup fails, stop the server and
+copy the volume's contents:
 
 ```bash
 backup="toggleslash-backup-$(date +%Y%m%d-%H%M%S)"
@@ -71,19 +98,39 @@ docker compose start server
 ```
 
 `$backup` holds `toggleslash.db` (and, only after an unclean stop, its `-wal` and `-shm` files, which belong
-with it). It contains SDK key hashes, so treat it as sensitive. Each backup gets its own directory, so
-a later one never mixes files with an earlier one.
+with it). Each cold backup gets its own directory, so a later one never mixes files with an earlier one.
 
-**Restore** into the stopped server's volume. `docker compose cp` would write the files as root, and
-the server runs as UID 1654, so copy and `chown` in one throwaway container instead:
+**Verify a file** with `verify <file>`. It opens the file read-only and passes it (prints `ok <latest migration>`,
+exits 0) when SQLite's `integrity_check` finds it intact and every migration it records is one this version of
+the server knows. Otherwise it prints `fail` and the reason and exits 1, a missing file included. A file from a
+newer server fails here, because an older server is not promised to run on it (see Upgrade).
+
+**Restore** into the stopped server's volume. First verify the online backup with the image you are about to
+start, in a throwaway container that does not start the server:
+
+```bash
+backup="toggleslash-20261211.db"    # the file to restore, in the current directory
+docker compose run --rm --no-deps -v "$PWD/$backup:/restore/toggleslash.db:ro" server \
+  verify /restore/toggleslash.db
+```
+
+Then copy it in. `docker compose cp` would write the file as root, and the server runs as UID 1654, so copy
+and `chown` in one throwaway container instead. An online backup is one file, so it replaces
+`toggleslash.db` and the old `-wal` and `-shm` files go:
 
 ```bash
 docker compose stop server
 docker compose run --rm --no-deps --user 0 --entrypoint bash \
-  -v "$PWD/$backup:/backup:ro" server \
-  -c 'rm -f /data/toggleslash.db* && cp -a /backup/. /data/ && chown -R 1654 /data'
+  -v "$PWD/$backup:/backup/toggleslash.db:ro" server \
+  -c 'rm -f /data/toggleslash.db* && cp /backup/toggleslash.db /data/ && chown -R 1654 /data'
 docker compose start server
 ```
+
+To restore a cold backup directory, mount the directory instead and copy all of it:
+`-v "$PWD/$backup:/backup:ro"` and `-c 'rm -f /data/toggleslash.db* && cp -a /backup/. /data/ && chown -R 1654 /data'`.
+
+There is no restore command and no backup or restore route in the API: a restore is always this cold copy
+into a stopped server, and a full copy of the data is reachable only from a shell on the host.
 
 ## Upgrade
 
@@ -157,7 +204,17 @@ limits all follow from that:
 - There is no high availability. A restart is a short outage, during which SDKs keep serving from
   the last ruleset they fetched.
 - The volume is local to one Docker host. Back it up as above.
-- Postgres is a later option, not part of this version.
+
+**SQLite on one host is the store for this version.** A backup taken with the server running, a `verify`
+check and a restore drill make that enough: the drill runs in the server's tests against a live writer in WAL
+mode. What that means when things go wrong:
+
+- **Losing the host loses the changes since the last backup**, and nothing else. Run the backup as often
+  as you can afford to lose changes; the daily cron line above loses at most a day.
+- **While the server is down, SDKs keep serving their last ruleset.** The server SDK, the browser SDK and
+  the two OpenFeature providers keep the flags they last had during an outage and pick up changes once the
+  server is back (`packages/e2e/test/outage.test.ts`). An outage stops flag changes, not flag answers.
+- **Postgres and high availability are later options**, not part of this version.
 
 ## Headers, body size and timeouts
 
@@ -250,5 +307,5 @@ every client as the bridge's gateway address. If the limits trip for everyone to
 
 The `container` job in `.github/workflows/ci.yml` builds the image, brings the stack up, checks `/health`, that
 the container runs as a non-root user and enforces the admin token, and that a project survives a restart and
-the backup and restore above, then runs `docker compose down -v`. It pushes nothing and uses a throwaway
+the cold backup and restore above, then runs `docker compose down -v`. It pushes nothing and uses a throwaway
 token, not a repository secret.

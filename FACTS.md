@@ -1,12 +1,13 @@
 # ToggleSlash facts
 
-Checked against main at 056fcb9 on 2026-12-11.
+Checked against main at 7a12a04 on 2026-12-11.
 
 ## What it is
 ToggleSlash is a feature flag service you run yourself: it decides which users see which version of a feature, and you change those decisions from a command line or a web dashboard while the application runs. It is early (alpha), and its npm packages are at version 0.2.0.
 
 ## Today
 - `server`: a server written in C# (.NET 10) keeps projects, environments, flags and segments in a SQLite file and serves an admin API and the routes the SDKs call.
+- `server-backup`: the server binary backs up its SQLite file while the server runs (`backup <file>`) and checks a backup file (`verify <file>`); a restore is a documented copy into a stopped server (`docs/self-hosting.md`).
 - `openapi-document`: the server describes its API in an OpenAPI document, committed at `apps/server/openapi/v1.json`.
 - `evaluation-spec`: flag evaluation is written down once as a spec (`docs/evaluation.md`) with shared test vectors (`fixtures/evaluation/`), and the TypeScript engine and the C# evaluator both pass every vector.
 - `flag-variations`: a flag serves one of its variations, which can be any JSON values; the dashboard creates boolean flags only, and other kinds are made through the API.

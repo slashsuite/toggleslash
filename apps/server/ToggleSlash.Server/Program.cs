@@ -10,6 +10,13 @@ using ToggleSlash.Server.Sdk;
 using ToggleSlash.Server.Targeting;
 using ToggleSlash.Server.Usage;
 
+// `backup` and `verify` as the first argument run that command and exit; the server does not start. Any other first
+// argument (such as ASP.NET's `--key=value` settings) starts the server as before.
+if (DatabaseCommands.IsCommand(args))
+{
+    return DatabaseCommands.Run(args, Console.Out, Console.Error);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddServerDatabase();
 builder.Services.AddServerAuth();
@@ -73,3 +80,4 @@ app.MapRulesetLookupEndpoint();
 app.MapUsageEndpoints();
 
 app.Run();
+return 0;
