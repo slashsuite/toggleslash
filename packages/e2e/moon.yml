@@ -4,6 +4,9 @@ tags: ["ts"]
 
 dependsOn:
   - "sdk"
+  - "sdk-browser"
+  - "sdk-openfeature"
+  - "sdk-openfeature-web"
   - "sdk-otel"
 
 # e2e has no `test`: its suites are the two tasks below, which need the C# server.

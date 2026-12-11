@@ -8,9 +8,15 @@
   "dependencies": {
     "@opentelemetry/api": "catalog:",
     "@slashsuite/toggleslash-sdk": "workspace:*",
+    "@slashsuite/toggleslash-sdk-browser": "workspace:*",
+    "@slashsuite/toggleslash-sdk-openfeature": "workspace:*",
+    "@slashsuite/toggleslash-sdk-openfeature-web": "workspace:*",
     "@slashsuite/toggleslash-sdk-otel": "workspace:*"
   },
   "devDependencies": {
+    "@openfeature/core": "1.12.0",
+    "@openfeature/server-sdk": "1.23.0",
+    "@openfeature/web-sdk": "1.10.0",
     "@opentelemetry/context-async-hooks": "catalog:",
     "@opentelemetry/sdk-trace-base": "catalog:",
     "@playwright/test": "catalog:",
