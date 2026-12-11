@@ -60,9 +60,20 @@ client.variation(
 - **It never blocks a request path.** `variation` is synchronous and reads memory. `ready()` is for a startup
   that wants to wait; it settles after the first attempt (bounded by `requestTimeoutMs`), not when the server
   comes back.
-- **Server unreachable:** at start, every call returns the fallback (reason `ERROR` / `NOT_READY`) and the client
-  keeps trying; later, it keeps serving the last ruleset it held. Something that is not a ruleset (a bad
-  gateway page, `{}`) is an error and never replaces the one held.
+- **Server down or hanging: the same for all four packages.** The server SDK, its OpenFeature provider
+  (`@slashsuite/toggleslash-sdk-openfeature`), the browser SDK ([`sdk-browser.md`](sdk-browser.md)) and its
+  OpenFeature web provider (`@slashsuite/toggleslash-sdk-openfeature-web`) keep serving the last values they held,
+  from memory and at once, and nothing throws. The server SDK's `status().lastError` says `network` or `timeout`;
+  the browser SDK reports each failure to `onError`. A server that accepts connections and never answers holds no
+  call: `ready()`, `setProviderAndWait` and each request give up after `requestTimeoutMs`. When the server is
+  back (a new process on the same database is enough), a change made while it was away reaches all four. Something
+  that is not a ruleset (a bad gateway page, `{}`) is an error and never replaces the one held.
+  `packages/e2e/test/outage.test.ts` proves this against the real server, behind a loopback proxy that refuses or
+  stalls connections.
+- **v1 limit: nothing is kept on disk.** A process that starts while the server is down serves the fallback
+  (reason `ERROR` / `NOT_READY`, or `PROVIDER_NOT_READY` through OpenFeature) for every flag and keeps trying,
+  until it reaches the server once. In the browser, a `bootstrap` value is served instead of the fallback. There
+  is no cache file and no bootstrap file.
 
 ## How it stays current
 

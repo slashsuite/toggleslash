@@ -108,6 +108,12 @@ new ToggleSlashWebProvider({
 Without `sign` no signature is sent. A `sign` that throws is reported to `onError` and the context is sent unsigned
 (so a secure-mode server refuses it).
 
+## When the server is down
+
+The provider keeps the browser SDK's behaviour: the last answer keeps serving, and a start with the server down
+answers `PROVIDER_NOT_READY`, or a bootstrap value as `CACHED`, until an evaluate succeeds. See the guarantees in
+[`docs/sdk.md`](https://github.com/slashsuite/toggleslash/blob/main/docs/sdk.md#guarantees).
+
 ## What it does not do
 
 - No multi contexts: OpenFeature's context maps to one `user` context.

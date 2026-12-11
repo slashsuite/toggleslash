@@ -56,6 +56,12 @@ On an `ERROR` reason the `errorMessage` is the SDK's own code.
 | `MALFORMED_FLAG`, `MALFORMED_SEGMENT` | `PARSE_ERROR` |
 | `SEGMENT_NOT_FOUND`, `PREREQUISITE_CYCLE`, `PREREQUISITE_DEPTH_EXCEEDED`, `EVALUATION_FAILED` | `GENERAL` |
 
+## When the server is down
+
+The provider keeps the SDK's behaviour: the last flags keep serving, and a start with the server down answers
+`PROVIDER_NOT_READY` until the SDK reaches it. See the guarantees in
+[`docs/sdk.md`](https://github.com/slashsuite/toggleslash/blob/main/docs/sdk.md#guarantees).
+
 ## What it does not do
 
 - No provider events: a ruleset change does not emit `ConfigurationChanged`.
