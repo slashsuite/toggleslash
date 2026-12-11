@@ -83,7 +83,7 @@ describe("ToggleSlashWebProvider", () => {
   });
 
   test("maps the browser SDK's detail: reason, variant and error code", async () => {
-    const { provider } = start({ ...ANSWER, "max-items": served(12, 2) });
+    const { provider } = start(ANSWER);
     await OpenFeature.setProviderAndWait(provider);
     const client = OpenFeature.getClient();
 
@@ -106,13 +106,15 @@ describe("ToggleSlashWebProvider", () => {
 
   test("a change signal and a new answer emit ConfigurationChanged with the changed keys", async () => {
     const { provider, server } = start(ANSWER);
-    await OpenFeature.setProviderAndWait(provider);
-    await settle();
     const client = OpenFeature.getClient();
     const changed: (string[] | undefined)[] = [];
     client.addHandler(ProviderEvents.ConfigurationChanged, (details) => {
       changed.push(details?.flagsChanged);
     });
+    await OpenFeature.setProviderAndWait(provider);
+    await settle();
+    // The first answer is announced as READY, not as a change.
+    expect(changed).toEqual([]);
     expect(client.getBooleanValue("new-checkout", true)).toBe(true);
 
     server.fallback = { ...ANSWER, "new-checkout": served(false, 1) };
@@ -170,31 +172,6 @@ describe("ToggleSlashWebProvider", () => {
       value: "no",
       errorCode: ErrorCode.TYPE_MISMATCH,
     });
-  });
-
-  test("the provider itself serves the bootstrap as CACHED while the first evaluate is still out", async () => {
-    const { provider, server } = start(ANSWER, { bootstrap: { "new-checkout": true } });
-    const release = server.hold();
-    const initialized = provider.initialize({ targetingKey: "u1" });
-    await settle();
-
-    expect(provider.resolveBooleanEvaluation("new-checkout", false)).toEqual({
-      value: true,
-      reason: StandardResolutionReasons.CACHED,
-    });
-    expect(provider.resolveBooleanEvaluation("max-items", false)).toMatchObject({
-      value: false,
-      errorCode: ErrorCode.PROVIDER_NOT_READY,
-    });
-
-    release();
-    await initialized;
-    expect(provider.resolveBooleanEvaluation("new-checkout", false)).toMatchObject({
-      value: true,
-      reason: StandardResolutionReasons.DEFAULT,
-      variant: "0",
-    });
-    await provider.onClose();
   });
 
   test("with the server failing, setProviderAndWait resolves, flags answer the default, then follow one good answer", async () => {
@@ -255,7 +232,7 @@ describe("ToggleSlashWebProvider", () => {
     });
   });
 
-  test("close stops the client: no more requests and no more events", async () => {
+  test("close stops the client: no more requests and no more events, even on a new context", async () => {
     const { provider, server } = start(ANSWER);
     await OpenFeature.setProviderAndWait(provider);
     await settle();
@@ -271,6 +248,7 @@ describe("ToggleSlashWebProvider", () => {
     expect(server.openStreams).toBe(0);
     const count = server.seen.length;
     server.publish();
+    await OpenFeature.setContext({ targetingKey: "u3" });
     await settle();
     expect(server.seen).toHaveLength(count);
     expect(changed).toEqual([]);

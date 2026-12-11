@@ -93,11 +93,15 @@ In an environment with secure mode on, a client-key evaluate needs a signature o
 application's server (`signContext` in the server SDK). Pass `sign`: the provider calls it with every OpenFeature
 context that has a `targetingKey`, before each `initialize` and context change, and sends what it returns.
 
+The server must sign the user its own session names, never a user the browser asks for: an endpoint that signs any
+`targetingKey` it is sent lets anyone read any user's flags, and secure mode is then worth nothing.
+
 ```ts
 new ToggleSlashWebProvider({
   url: "https://flags.example.com",
   clientKey: "tgl_client_...",
-  sign: async (context) => (await fetch(`/flag-signature?user=${context.targetingKey}`)).text(),
+  // A same-origin route that signs the signed-in user's context, which the server reads from the session cookie.
+  sign: async () => (await fetch("/flag-signature", { credentials: "same-origin" })).text(),
 });
 ```
 
@@ -108,4 +112,6 @@ Without `sign` no signature is sent. A `sign` that throws is reported to `onErro
 
 - No multi contexts: OpenFeature's context maps to one `user` context.
 - No `track`, no `flagMetadata`, no hooks.
+- No `ConfigurationChanged` for the first answer: OpenFeature announces that one as `READY`. A flag that changes after
+  it, through the server or a new context, is announced.
 - It does not run on the server: use `@slashsuite/toggleslash-sdk-openfeature` there.

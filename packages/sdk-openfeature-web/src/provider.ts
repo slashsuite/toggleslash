@@ -75,20 +75,25 @@ export class ToggleSlashWebProvider implements Provider {
   private keyed = false;
   /** Bumped by every context and by close: a context whose signature arrives late is dropped. */
   private generation = 0;
+  /** True from close until the next initialize: OpenFeature still calls onContextChange on a closed provider. */
+  private closed = false;
 
   constructor(private readonly options: ToggleSlashWebProviderOptions) {}
 
   /** Makes the client for the context and waits for its first answer or failure. It never rejects. */
   async initialize(context: EvaluationContext = {}): Promise<void> {
+    this.closed = false;
     await this.use(context);
   }
 
   /** Evaluates for the new context. The old values serve until the new answer arrives. It never rejects. */
   async onContextChange(_old: EvaluationContext, context: EvaluationContext): Promise<void> {
+    if (this.closed) return;
     await this.use(context);
   }
 
   async onClose(): Promise<void> {
+    this.closed = true;
     this.generation++;
     this.keyed = false;
     this.unsubscribe();
@@ -132,10 +137,12 @@ export class ToggleSlashWebProvider implements Provider {
       ...(signature === undefined ? {} : { signature }),
     });
     this.client = client;
+    await client.ready();
+    // Subscribed after the first answer, which OpenFeature announces as READY, not as a configuration change.
+    if (generation !== this.generation || this.client !== client) return;
     this.unsubscribe = client.on("change", (flags) => {
       this.events.emit(ProviderEvents.ConfigurationChanged, { flagsChanged: flags });
     });
-    await client.ready();
   }
 
   /** The `sign` option's signature. A failure goes to `onError`, and the context is sent unsigned. */
