@@ -1202,8 +1202,13 @@
       "description": "Start from a known payload or keep serving the last one with no network.",
       "toggleslash": {
         "status": "partial",
-        "evidence": ["path:packages/sdk", "doc:docs/sdk.md"],
-        "note": "The SDK keeps the last ruleset in memory but has no explicit bootstrap input."
+        "evidence": [
+          "path:packages/sdk",
+          "doc:docs/sdk.md",
+          "path:packages/sdk-browser",
+          "test:packages/e2e/test/outage.test.ts"
+        ],
+        "note": "Every SDK keeps its last flags in memory while the server is down, and the browser SDK takes bootstrap values; nothing is kept on disk, so a server process that starts offline serves fallbacks."
       },
       "competitors": {
         "launchdarkly": "yes",

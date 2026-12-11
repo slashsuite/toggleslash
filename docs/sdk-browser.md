@@ -59,6 +59,7 @@ await client.close();
   keep only the server's count.
 
 No method throws or rejects. A network or parse failure goes to `onError` and the cache keeps its last good values.
+What all four SDK packages do while the server is down is stated once, in [`sdk.md`](sdk.md#guarantees).
 
 ## How it stays current
 
