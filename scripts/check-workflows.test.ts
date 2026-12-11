@@ -6,7 +6,8 @@ const wf = (on: string, runsOn: string) =>
 
 describe("check-workflows", () => {
   test("accepts a hosted runner and the allowed triggers", () => {
-    const on = "  push:\n  pull_request:\n  workflow_dispatch:\n  workflow_call:";
+    const on =
+      "  push:\n  pull_request:\n  schedule:\n    - cron: '17 5 * * *'\n  workflow_dispatch:\n  workflow_call:";
     expect(checkWorkflow("a.yml", wf(on, "ubuntu-latest"))).toEqual([]);
   });
 

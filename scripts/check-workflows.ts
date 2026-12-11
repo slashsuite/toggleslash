@@ -6,13 +6,20 @@
 // A public repository runs a fork's pull request on our workflows, so:
 //   - no job may run on a self-hosted runner: its `runs-on` must not name `proxmox` or `self-hosted`,
 //     and must not be an expression (an expression could resolve to either), and
-//   - no workflow may trigger on anything but push, pull_request, workflow_dispatch or workflow_call
+//   - no workflow may trigger on anything but push, pull_request, schedule, workflow_dispatch or
+//     workflow_call (schedule runs on the default branch only, so a fork cannot drive it)
 //     (never pull_request_target, workflow_run, issue_comment or any other trigger a fork can drive
 //     with more than a read-only token).
 // Exits 1 if any rule fails.
 import { basename } from "node:path";
 
-const ALLOWED_TRIGGERS = new Set(["push", "pull_request", "workflow_dispatch", "workflow_call"]);
+const ALLOWED_TRIGGERS = new Set([
+  "push",
+  "pull_request",
+  "schedule",
+  "workflow_dispatch",
+  "workflow_call",
+]);
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);

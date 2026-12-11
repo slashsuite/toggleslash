@@ -35,13 +35,19 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Daily on main, so a new advisory (bun audit) or a broken dependency shows up without waiting for
+  # the next pull request. A schedule or dispatch run reads the cache and never writes it.
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # The event is in the group so a schedule or dispatch run never cancels a queued push to main.
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   # A newer push to a pull request replaces its run; a push to main never cancels the run before
   # it, which may be writing the cache.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

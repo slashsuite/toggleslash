@@ -41,8 +41,7 @@ another package's. Declare what a package imports in that package's `package.jso
 pinned once, in the root `workspaces.catalog`, and each package names it `catalog:`; a published package's
 `peerDependencies` stay ranges.
 
-CI runs on GitHub-hosted `ubuntu-latest`, so a pull request from a fork runs with a read-only token. `scripts/check-workflows.ts` (run by the `checks` job) forbids a self-hosted runner in any workflow and any trigger a fork can drive beyond `pull_request`: a workflow takes only `push`, `pull_request`, `workflow_dispatch` and `workflow_call`.
-
+CI runs on GitHub-hosted `ubuntu-latest`, so a pull request from a fork runs with a read-only token. `scripts/check-workflows.ts` (run by the `checks` job) forbids a self-hosted runner in any workflow and any trigger a fork can drive beyond `pull_request`: a workflow takes only `push`, `pull_request`, `schedule`, `workflow_dispatch` and `workflow_call`.
 A change is green when all of these pass **from the worktree**:
 
 ```bash
