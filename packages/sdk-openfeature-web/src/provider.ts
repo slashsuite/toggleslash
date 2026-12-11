@@ -139,7 +139,8 @@ export class ToggleSlashWebProvider implements Provider {
     this.client = client;
     await client.ready();
     // Subscribed after the first answer, which OpenFeature announces as READY, not as a configuration change.
-    if (generation !== this.generation || this.client !== client) return;
+    // A context change during the wait keeps this client; only close replaces it.
+    if (this.client !== client) return;
     this.unsubscribe = client.on("change", (flags) => {
       this.events.emit(ProviderEvents.ConfigurationChanged, { flagsChanged: flags });
     });

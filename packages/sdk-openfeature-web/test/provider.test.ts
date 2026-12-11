@@ -125,6 +125,29 @@ describe("ToggleSlashWebProvider", () => {
     expect(client.getBooleanValue("new-checkout", true)).toBe(false);
   });
 
+  test("a second context before the first answer keeps the change signal", async () => {
+    await OpenFeature.setContext({ plan: "pro" });
+    const { provider, server } = start(ANSWER);
+    const changed: (string[] | undefined)[] = [];
+    OpenFeature.getClient().addHandler(ProviderEvents.ConfigurationChanged, (details) => {
+      changed.push(details?.flagsChanged);
+    });
+    await OpenFeature.setProviderAndWait(provider);
+
+    const release = server.hold();
+    const first = OpenFeature.setContext({ targetingKey: "u1" });
+    await settle();
+    const second = OpenFeature.setContext({ targetingKey: "u2" });
+    release();
+    await Promise.all([first, second]);
+    await settle();
+
+    server.fallback = { ...ANSWER, "new-checkout": served(false, 1) };
+    server.publish();
+    await settle();
+    expect(changed).toEqual([["new-checkout"]]);
+  });
+
   test("a new context sends one evaluate with the new key and its signature, and the values follow it", async () => {
     const { provider, server } = start(ANSWER, {
       sign: (context) => `sig-${String(context.targetingKey)}`,
