@@ -17,6 +17,7 @@ projects:
   sdk-browser: "packages/sdk-browser"
   sdk-conformance: "packages/sdk-conformance"
   sdk-openfeature: "packages/sdk-openfeature"
+  sdk-openfeature-web: "packages/sdk-openfeature-web"
   sdk-otel: "packages/sdk-otel"
   scripts: "scripts"
 

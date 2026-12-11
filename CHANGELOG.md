@@ -1,9 +1,10 @@
 # Changelog
 
-All notable changes to the six ToggleSlash npm packages are listed here. They ship together at one version
+All notable changes to the seven ToggleSlash npm packages are listed here. They ship together at one version
 (`packages/*/package.json`): `@slashsuite/toggleslash` (the CLI, `packages/cli`), `@slashsuite/toggleslash-engine`
 (`packages/engine`), `@slashsuite/toggleslash-sdk` (`packages/sdk`), `@slashsuite/toggleslash-sdk-browser`
-(`packages/sdk-browser`), `@slashsuite/toggleslash-sdk-otel` (`packages/sdk-otel`) and
+(`packages/sdk-browser`), `@slashsuite/toggleslash-sdk-openfeature-web` (`packages/sdk-openfeature-web`),
+`@slashsuite/toggleslash-sdk-otel` (`packages/sdk-otel`) and
 `@slashsuite/toggleslash-sdk-openfeature` (`packages/sdk-openfeature`). The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
@@ -11,6 +12,11 @@ All notable changes to the six ToggleSlash npm packages are listed here. They sh
 
 ### Added
 
+- `@slashsuite/toggleslash-sdk-openfeature-web`, a new package: `ToggleSlashWebProvider`, an OpenFeature web provider
+  (`@openfeature/web-sdk`) over the browser SDK. It makes the browser client from OpenFeature's context, so moving from
+  another provider is one line at start-up; `OpenFeature.setContext` re-evaluates through `identify`, a flag change
+  emits `ConfigurationChanged` with the changed keys, bootstrap values before the first answer resolve as `CACHED`,
+  and an optional `sign` sends a secure-mode signature. See its `README.md`.
 - Environment overrides in the server SDK: a `TGL_FLAG_<KEY>` variable (the key uppercased, every character outside
   `A-Z` and `0-9` as `_`) pins that flag to its value, parsed as JSON or else taken as the string written. The SDK
   reads the environment once, in `createClient`; an override answers before the ruleset, with or without one, with the

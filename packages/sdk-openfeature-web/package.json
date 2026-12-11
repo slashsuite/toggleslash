@@ -1,0 +1,24 @@
+{
+  "name": "@slashsuite/toggleslash-sdk-openfeature-web",
+  "version": "0.2.0",
+  "private": true,
+  "description": "An OpenFeature web provider over the ToggleSlash browser SDK.",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@slashsuite/toggleslash-sdk-browser": "workspace:*"
+  },
+  "devDependencies": {
+    "@openfeature/core": "1.12.0",
+    "@openfeature/web-sdk": "1.10.0",
+    "@types/bun": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@openfeature/core": "^1.12.0",
+    "@openfeature/web-sdk": "^1.10.0"
+  }
+}

@@ -1,9 +1,10 @@
 name: Release
 
-# Publishes the six ToggleSlash npm packages when a `v*` tag is pushed: `@slashsuite/toggleslash` (the CLI,
+# Publishes the seven ToggleSlash npm packages when a `v*` tag is pushed: `@slashsuite/toggleslash` (the CLI,
 # packages/cli), `@slashsuite/toggleslash-engine`, `@slashsuite/toggleslash-sdk`, `@slashsuite/toggleslash-sdk-browser`,
-# `@slashsuite/toggleslash-sdk-otel` and `@slashsuite/toggleslash-sdk-openfeature`, all at the tag's version. ci.yml's
-# gate runs first (a reusable workflow call, not a copy), then `bun scripts/pack.ts` builds and packs the six.
+# `@slashsuite/toggleslash-sdk-openfeature-web`, `@slashsuite/toggleslash-sdk-otel` and
+# `@slashsuite/toggleslash-sdk-openfeature`, all at the tag's version. ci.yml's
+# gate runs first (a reusable workflow call, not a copy), then `bun scripts/pack.ts` builds and packs the seven.
 #
 # Each package takes one of two paths, decided by asking npm whether it has the package:
 # - npm has it (any version but the `0.0.0-stage` placeholder below): `npm publish --provenance` through npm trusted
@@ -67,7 +68,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          for package in engine sdk sdk-browser sdk-otel sdk-openfeature cli; do
+          for package in engine sdk sdk-browser sdk-openfeature-web sdk-otel sdk-openfeature cli; do
             version="$(node -p "require('./packages/$package/package.json').version")"
             if [ "$TAG" != "v$version" ]; then
               echo "tag $TAG does not match packages/$package version $version" >&2
@@ -94,7 +95,7 @@ jobs:
         run: |
           published=""
           staged=""
-          for name in toggleslash-engine toggleslash-sdk toggleslash-sdk-browser toggleslash-sdk-otel toggleslash-sdk-openfeature toggleslash; do
+          for name in toggleslash-engine toggleslash-sdk toggleslash-sdk-browser toggleslash-sdk-openfeature-web toggleslash-sdk-otel toggleslash-sdk-openfeature toggleslash; do
             if out="$(npm view "@slashsuite/$name" versions --json 2>"$RUNNER_TEMP/npm-view.err")"; then
               kind="$(node -e 'const v = [].concat(JSON.parse(process.argv[1])); console.log(v.some((x) => x !== "0.0.0-stage") ? "on-npm" : "placeholder")' "$out")" || {
                 echo "::error::Could not read npm's versions of @slashsuite/$name: $out"

@@ -1127,9 +1127,11 @@
         "status": "partial",
         "evidence": [
           "path:packages/sdk-openfeature",
-          "test:packages/sdk-openfeature/test/provider.test.ts"
+          "test:packages/sdk-openfeature/test/provider.test.ts",
+          "path:packages/sdk-openfeature-web",
+          "test:packages/sdk-openfeature-web/test/provider.test.ts"
         ],
-        "note": "A server-side TypeScript provider over the SDK; no provider events, and no browser or other-language providers."
+        "note": "A server-side TypeScript provider over the server SDK (no provider events) and a browser provider over the browser SDK (with ConfigurationChanged events); no other-language providers."
       },
       "competitors": {
         "launchdarkly": "yes",
