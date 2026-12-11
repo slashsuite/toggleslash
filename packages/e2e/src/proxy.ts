@@ -6,7 +6,7 @@ import { connect, createServer, type Socket } from "node:net";
  * - `down`: resets it at once, so the caller sees a network error, as from a server that is gone.
  * - `stall`: accepts it and never answers, as a server that hangs.
  */
-export type ProxyMode = "forward" | "down" | "stall";
+type ProxyMode = "forward" | "down" | "stall";
 
 export interface Proxy {
   /** `http://127.0.0.1:<port>`: the one URL the SDKs know, whatever server process is behind it. */

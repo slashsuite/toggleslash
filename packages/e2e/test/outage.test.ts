@@ -84,8 +84,8 @@ describe.skipIf(skip)("the SDKs while the server is down", () => {
   const onRejection = (reason: unknown) => rejections.push(reason);
 
   const url = (): string => proxy?.url ?? "";
-  const cliFor = (server: RunningServer) =>
-    createCli({ url: server.url, token: ADMIN_TOKEN, home: join(scratch, "home") });
+  const cliFor = (target: RunningServer) =>
+    createCli({ url: target.url, token: ADMIN_TOKEN, home: join(scratch, "home") });
 
   /** Every SDK's answer for the flag, and the slowest evaluation. */
   async function served() {
@@ -137,7 +137,7 @@ describe.skipIf(skip)("the SDKs while the server is down", () => {
       onError,
     });
     extraBrowsers.push(plain, bootstrapped);
-    WebFeature.setContext(`${name}-web`, { targetingKey: KEY });
+    await WebFeature.setContext(`${name}-web`, { targetingKey: KEY });
 
     const [ready, provider, browserReady, bootstrapReady, webProvider] = await Promise.all([
       timed(() => client.ready()),
@@ -219,7 +219,9 @@ describe.skipIf(skip)("the SDKs while the server is down", () => {
         ]),
       ),
     );
-    [serverKey, clientKey] = keys.map((created) => text(record(created)["key"]));
+    const [serverCreated, clientCreated] = keys;
+    serverKey = text(record(serverCreated)["key"]);
+    clientKey = text(record(clientCreated)["key"]);
   });
 
   afterAll(async () => {
@@ -252,7 +254,7 @@ describe.skipIf(skip)("the SDKs while the server is down", () => {
       ...SDK_TIMING,
       onError,
     });
-    WebFeature.setContext("outage-web", { targetingKey: KEY });
+    await WebFeature.setContext("outage-web", { targetingKey: KEY });
     const [ready] = await Promise.all([
       sdk.ready(),
       browser.ready(),
