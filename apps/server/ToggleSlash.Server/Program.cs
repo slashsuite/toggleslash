@@ -10,6 +10,11 @@ using ToggleSlash.Server.Sdk;
 using ToggleSlash.Server.Targeting;
 using ToggleSlash.Server.Usage;
 
+if (DatabaseCommands.IsCommand(args))
+{
+    return DatabaseCommands.Run(args, Console.Out, Console.Error);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddServerDatabase();
 builder.Services.AddServerAuth();
@@ -73,3 +78,4 @@ app.MapRulesetLookupEndpoint();
 app.MapUsageEndpoints();
 
 app.Run();
+return 0;

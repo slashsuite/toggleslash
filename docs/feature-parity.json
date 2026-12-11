@@ -1396,6 +1396,22 @@
       }
     },
     {
+      "id": "online-backup",
+      "category": "Operations",
+      "name": "Online backup and verify",
+      "description": "Back up the server's data while it serves, check a backup file before restoring it, and a documented restore.",
+      "toggleslash": {
+        "status": "yes",
+        "evidence": [
+          "path:apps/server/ToggleSlash.Server/Data/DatabaseCommands.cs",
+          "test:apps/server/ToggleSlash.Server.Tests/DatabaseCommandTests.cs",
+          "doc:docs/self-hosting.md"
+        ],
+        "note": "Two commands of the server binary, backup and verify, run from a shell on the host; there is no backup or restore route in the API and no restore command (a restore is a cold copy into a stopped server). Not compared with other vendors."
+      },
+      "competitors": {}
+    },
+    {
       "id": "rate-limits",
       "category": "Operations",
       "name": "Rate limits",

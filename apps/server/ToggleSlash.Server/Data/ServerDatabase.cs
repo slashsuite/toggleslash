@@ -11,7 +11,8 @@ public static class ServerDatabase
     /// <summary>Relative to the process's working directory. <c>*.db</c> is git-ignored.</summary>
     private const string DefaultPath = "toggleslash.db";
 
-    private static string PathFrom(IConfiguration configuration) =>
+    /// <summary>The database file the server opens: the one place that reads the setting and its default.</summary>
+    public static string PathFrom(IConfiguration configuration) =>
         configuration[PathSetting] is { Length: > 0 } path ? path : DefaultPath;
 
     public static IServiceCollection AddServerDatabase(this IServiceCollection services) =>
