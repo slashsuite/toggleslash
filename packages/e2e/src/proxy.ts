@@ -11,7 +11,6 @@ type ProxyMode = "forward" | "down" | "stall";
 export interface Proxy {
   /** `http://127.0.0.1:<port>`: the one URL the SDKs know, whatever server process is behind it. */
   url: string;
-  mode(): ProxyMode;
   /** Forwards every new connection to `port` on loopback, and drops any a `stall` held. */
   forward(port: number): void;
   /** Drops every open connection and resets every new one. */
@@ -72,7 +71,6 @@ export async function startProxy(targetPort: number): Promise<Proxy> {
 
   return {
     url: `http://127.0.0.1:${address.port}`,
-    mode: () => mode,
     forward(port) {
       target = port;
       // A connection held by `stall` would otherwise wait out its caller's timeout.

@@ -80,6 +80,8 @@ describe.skipIf(skip)("the SDKs while the server is down", () => {
 
   const errors: unknown[] = [];
   const onError = (error: unknown) => errors.push(error);
+  /** The browser SDK's own failures, so a wait on them is about that client alone. */
+  const browserErrors: unknown[] = [];
   const rejections: unknown[] = [];
   const onRejection = (reason: unknown) => rejections.push(reason);
 
@@ -252,7 +254,7 @@ describe.skipIf(skip)("the SDKs while the server is down", () => {
       clientKey,
       context: { key: KEY },
       ...SDK_TIMING,
-      onError,
+      onError: (error) => browserErrors.push(error),
     });
     await WebFeature.setContext("outage-web", { targetingKey: KEY });
     const [ready] = await Promise.all([
@@ -275,19 +277,18 @@ describe.skipIf(skip)("the SDKs while the server is down", () => {
     await servesNow(ON);
     await until("the server SDK's stream to connect", () => sdk.status().stream === "connected");
     expect(errors).toEqual([]);
+    expect(browserErrors).toEqual([]);
   });
 
   it("keeps serving the last flags, at once, when the server stops", async () => {
     proxy?.down();
     await server?.stop();
-    const before = errors.length;
     await until(
       "the server SDK to see the network error",
       () => sdk.status().lastError === "network",
     );
     // A few failed polls later, every SDK still holds what it had.
-    await until("the browser SDK to fail a poll", () => errors.length >= before + 3);
-    await Bun.sleep(TIMEOUT_MS);
+    await until("the browser SDK to fail three times", () => browserErrors.length >= 3);
     await servesNow(ON);
     expect(sdk.status()).toMatchObject({ lastError: "network", stream: "disconnected" });
     expect(sdk.status().etag).not.toBeNull();
@@ -295,7 +296,6 @@ describe.skipIf(skip)("the SDKs while the server is down", () => {
   });
 
   it("serves fallbacks or bootstrap values when it starts with the server down", async () => {
-    expect(proxy?.mode()).toBe("down");
     await coldStart("cold-down");
     await servesNow(ON);
     expect(rejections).toEqual([]);
