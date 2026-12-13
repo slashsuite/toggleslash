@@ -14,53 +14,73 @@ public sealed class AdminTokenTests : IDisposable
     private const string Shop = "/api/v1/projects/shop";
     private const string Tokens = "/api/v1/projects/shop/tokens";
 
-    /// <summary>What each kind of token may do on each admin route. A new admin route fails until it is added here.</summary>
-    private static readonly Dictionary<string, (bool Read, bool Write)> RouteTable = new()
+    /// <summary>What each kind of token and each role may do on each admin route. A new admin route fails until it is added here.</summary>
+    private static readonly Dictionary<string, Access> RouteTable = new()
     {
-        ["POST /api/v1/projects"] = (false, false),
-        ["GET /api/v1/projects"] = (true, true),
-        ["GET /api/v1/projects/{project}"] = (true, true),
-        ["GET /api/v1/projects/{project}/audit"] = (true, true),
-        ["GET /api/v1/projects/{project}/environments"] = (true, true),
-        ["POST /api/v1/projects/{project}/environments"] = (false, true),
-        ["GET /api/v1/projects/{project}/environments/{env}"] = (true, true),
-        ["PATCH /api/v1/projects/{project}/environments/{env}"] = (false, true),
-        ["DELETE /api/v1/projects/{project}/environments/{env}"] = (false, true),
-        ["POST /api/v1/projects/{project}/environments/{env}/signing-key"] = (false, true),
-        ["POST /api/v1/projects/{project}/environments/{env}/evaluate"] = (true, true),
-        ["GET /api/v1/projects/{project}/environments/{env}/flag-states"] = (true, true),
-        ["GET /api/v1/projects/{project}/environments/{env}/keys"] = (true, true),
-        ["GET /api/v1/projects/{project}/environments/{env}/runtime"] = (true, true),
-        ["GET /api/v1/projects/{project}/environments/{env}/rulesets/{hash}"] = (true, true),
-        ["POST /api/v1/projects/{project}/environments/{env}/keys"] = (false, true),
-        ["DELETE /api/v1/projects/{project}/environments/{env}/keys/{id:long}"] = (false, true),
-        ["GET /api/v1/projects/{project}/environments/{env}/segments"] = (true, true),
-        ["POST /api/v1/projects/{project}/environments/{env}/segments"] = (false, true),
-        ["GET /api/v1/projects/{project}/environments/{env}/segments/{segment}"] = (true, true),
-        ["PUT /api/v1/projects/{project}/environments/{env}/segments/{segment}"] = (false, true),
-        ["DELETE /api/v1/projects/{project}/environments/{env}/segments/{segment}"] = (false, true),
-        ["GET /api/v1/projects/{project}/flags"] = (true, true),
-        ["POST /api/v1/projects/{project}/flags"] = (false, true),
-        ["GET /api/v1/projects/{project}/flags/{flag}"] = (true, true),
-        ["PATCH /api/v1/projects/{project}/flags/{flag}"] = (false, true),
-        ["POST /api/v1/projects/{project}/flags/{flag}/archive"] = (false, true),
-        ["POST /api/v1/projects/{project}/flags/{flag}/restore"] = (false, true),
-        ["DELETE /api/v1/projects/{project}/flags/{flag}"] = (false, true),
-        ["GET /api/v1/projects/{project}/flags/{flag}/environments/{env}"] = (true, true),
-        ["PUT /api/v1/projects/{project}/flags/{flag}/environments/{env}"] = (false, true),
-        ["POST /api/v1/projects/{project}/flags/{flag}/environments/{env}/toggle"] = (false, true),
-        ["GET /api/v1/projects/{project}/flags/{flag}/history"] = (true, true),
-        ["GET /api/v1/projects/{project}/flags/{flag}/usage"] = (true, true),
-        ["GET /api/v1/projects/{project}/tokens"] = (false, false),
-        ["POST /api/v1/projects/{project}/tokens"] = (false, false),
-        ["DELETE /api/v1/projects/{project}/tokens/{id:long}"] = (false, false),
+        ["POST /api/v1/projects"] = new(false, false, false, false, false),
+        ["GET /api/v1/projects"] = new(true, true, true, true, true),
+        ["GET /api/v1/projects/{project}"] = new(true, true, true, true, true),
+        ["GET /api/v1/projects/{project}/audit"] = new(true, true, true, true, true),
+        ["GET /api/v1/projects/{project}/environments"] = new(true, true, true, true, true),
+        ["POST /api/v1/projects/{project}/environments"] = new(false, true, false, false, true),
+        ["GET /api/v1/projects/{project}/environments/{env}"] = new(true, true, true, true, true),
+        ["PATCH /api/v1/projects/{project}/environments/{env}"] = new(false, true, false, false, true),
+        ["DELETE /api/v1/projects/{project}/environments/{env}"] = new(false, true, false, false, true),
+        ["POST /api/v1/projects/{project}/environments/{env}/signing-key"] = new(false, true, false, false, true),
+        ["POST /api/v1/projects/{project}/environments/{env}/evaluate"] = new(true, true, true, true, true),
+        ["GET /api/v1/projects/{project}/environments/{env}/flag-states"] = new(true, true, true, true, true),
+        ["GET /api/v1/projects/{project}/environments/{env}/keys"] = new(true, true, false, false, true),
+        ["GET /api/v1/projects/{project}/environments/{env}/runtime"] = new(true, true, true, true, true),
+        ["GET /api/v1/projects/{project}/environments/{env}/rulesets/{hash}"] = new(true, true, true, true, true),
+        ["POST /api/v1/projects/{project}/environments/{env}/keys"] = new(false, true, false, false, true),
+        ["DELETE /api/v1/projects/{project}/environments/{env}/keys/{id:long}"] = new(false, true, false, false, true),
+        ["GET /api/v1/projects/{project}/environments/{env}/segments"] = new(true, true, true, true, true),
+        ["POST /api/v1/projects/{project}/environments/{env}/segments"] = new(false, true, false, true, true),
+        ["GET /api/v1/projects/{project}/environments/{env}/segments/{segment}"] = new(true, true, true, true, true),
+        ["PUT /api/v1/projects/{project}/environments/{env}/segments/{segment}"] = new(false, true, false, true, true),
+        ["DELETE /api/v1/projects/{project}/environments/{env}/segments/{segment}"] = new(false, true, false, true, true),
+        ["GET /api/v1/projects/{project}/flags"] = new(true, true, true, true, true),
+        ["POST /api/v1/projects/{project}/flags"] = new(false, true, false, true, true),
+        ["GET /api/v1/projects/{project}/flags/{flag}"] = new(true, true, true, true, true),
+        ["PATCH /api/v1/projects/{project}/flags/{flag}"] = new(false, true, false, true, true),
+        ["POST /api/v1/projects/{project}/flags/{flag}/archive"] = new(false, true, false, true, true),
+        ["POST /api/v1/projects/{project}/flags/{flag}/restore"] = new(false, true, false, true, true),
+        ["DELETE /api/v1/projects/{project}/flags/{flag}"] = new(false, true, false, true, true),
+        ["GET /api/v1/projects/{project}/flags/{flag}/environments/{env}"] = new(true, true, true, true, true),
+        ["PUT /api/v1/projects/{project}/flags/{flag}/environments/{env}"] = new(false, true, false, true, true),
+        ["POST /api/v1/projects/{project}/flags/{flag}/environments/{env}/toggle"] = new(false, true, false, true, true),
+        ["GET /api/v1/projects/{project}/flags/{flag}/history"] = new(true, true, true, true, true),
+        ["GET /api/v1/projects/{project}/flags/{flag}/usage"] = new(true, true, true, true, true),
+        ["GET /api/v1/projects/{project}/tokens"] = new(false, false, false, false, false),
+        ["POST /api/v1/projects/{project}/tokens"] = new(false, false, false, false, false),
+        ["DELETE /api/v1/projects/{project}/tokens/{id:long}"] = new(false, false, false, false, false),
+        ["POST /api/v1/sessions"] = new(true, true, true, true, true),
+        ["DELETE /api/v1/sessions/current"] = new(false, false, true, true, true),
+        ["GET /api/v1/users"] = new(false, false, false, false, false),
+        ["POST /api/v1/users"] = new(false, false, false, false, false),
+        ["DELETE /api/v1/users/{email}"] = new(false, false, false, false, false),
+        ["PUT /api/v1/users/{email}/grants/{project}"] = new(false, false, false, false, false),
+        ["DELETE /api/v1/users/{email}/grants/{project}"] = new(false, false, false, false, false),
     };
+
+    /// <summary>One row of the table: a scoped token (read, write) and a signed-in user (viewer, editor, admin) on the route's project.</summary>
+    private sealed record Access(bool Read, bool Write, bool Viewer, bool Editor, bool Admin);
+
+    /// <summary>Routes a token or a user with no grant on the route's project may still reach.</summary>
+    private static readonly HashSet<string> AnyProject = ["GET /api/v1/projects", "POST /api/v1/sessions"];
 
     public static TheoryData<string> Routes => new(RouteTable.Keys);
 
-    private readonly ApiServer server = new();
+    private readonly FakeIssuer issuer = new();
+    private readonly ApiServer server;
 
-    public void Dispose() => server.Dispose();
+    public AdminTokenTests() => server = ApiServer.With(issuer.Configure);
+
+    public void Dispose()
+    {
+        server.Dispose();
+        issuer.Dispose();
+    }
 
     private static string Bearer(string token) => $"Bearer {token}";
 
@@ -94,7 +114,8 @@ public sealed class AdminTokenTests : IDisposable
             .Replace("{flag}", "absent")
             .Replace("{segment}", "absent")
             .Replace("{hash}", "absent")
-            .Replace("{id:long}", "999999");
+            .Replace("{id:long}", "999999")
+            .Replace("{email}", "absent@example.test");
         return (new HttpMethod(parts[0]), path, parts[0] is "POST" or "PUT" or "PATCH" ? new { } : null);
     }
 
@@ -136,9 +157,17 @@ public sealed class AdminTokenTests : IDisposable
         await SeedShop();
         await server.SeedProject("other");
 
-        await ExpectAuthorization(route, RouteTable[route].Read, (await Mint("shop", "read")).Token);
-        await ExpectAuthorization(route, RouteTable[route].Write, (await Mint("shop", "write")).Token);
-        await ExpectAuthorization(route, route == "GET /api/v1/projects", (await Mint("other", "write")).Token);
+        var access = RouteTable[route];
+
+        await ExpectAuthorization(route, access.Read, (await Mint("shop", "read")).Token);
+        await ExpectAuthorization(route, access.Write, (await Mint("shop", "write")).Token);
+        await ExpectAuthorization(route, AnyProject.Contains(route), (await Mint("other", "write")).Token);
+        await ExpectAuthorization(route, access.Viewer, await server.SignedIn(issuer, "viewer@example.test", "shop", "viewer"));
+        await ExpectAuthorization(route, access.Editor, await server.SignedIn(issuer, "editor@example.test", "shop", "editor"));
+        await ExpectAuthorization(route, access.Admin, await server.SignedIn(issuer, "admin@example.test", "shop", "admin"));
+        // An admin of another project is the same as no grant here; signing out is its own session, not the project's.
+        var elsewhere = await server.SignedIn(issuer, "elsewhere@example.test", "other", "admin");
+        await ExpectAuthorization(route, AnyProject.Contains(route) || route == "DELETE /api/v1/sessions/current", elsewhere);
     }
 
     [Fact]
@@ -263,12 +292,16 @@ public sealed class AdminTokenTests : IDisposable
 
     [Theory]
     [MemberData(nameof(SdkRoutes))]
-    public async Task A_scoped_token_is_403_on_the_sdk_routes(string method, string path)
+    public async Task A_scoped_token_and_a_session_are_403_on_the_sdk_routes(string method, string path)
     {
         await SeedShop();
         var (_, token) = await Mint("shop", "write");
+        var session = await server.SignedIn(issuer, "admin@example.test", "shop", "admin");
 
-        await ApiServer.ExpectError(HttpStatusCode.Forbidden, "forbidden", await server.Send(new HttpMethod(method), path, Bearer(token), method == "POST" ? new { } : null));
+        foreach (var bearer in new[] { token, session })
+        {
+            await ApiServer.ExpectError(HttpStatusCode.Forbidden, "forbidden", await server.Send(new HttpMethod(method), path, Bearer(bearer), method == "POST" ? new { } : null));
+        }
     }
 
     [Fact]
