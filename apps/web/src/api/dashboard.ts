@@ -104,7 +104,9 @@ function createInput(data: unknown): CreateInput {
 
 export const createFlag = createServerFn({ method: "POST" })
   .validator(createInput)
-  .handler(({ data, context }) => mutate(context, (api) => api.createFlag(data.project, data.flag)));
+  .handler(({ data, context }) =>
+    mutate(context, (api) => api.createFlag(data.project, data.flag)),
+  );
 
 function archiveInput(data: unknown): { project: string; flag: string } {
   const d = recordOf(data);
@@ -113,16 +115,22 @@ function archiveInput(data: unknown): { project: string; flag: string } {
 
 export const archiveFlag = createServerFn({ method: "POST" })
   .validator(archiveInput)
-  .handler(({ data, context }) => mutate(context, (api) => api.archiveFlag(data.project, data.flag)));
+  .handler(({ data, context }) =>
+    mutate(context, (api) => api.archiveFlag(data.project, data.flag)),
+  );
 
 export const restoreFlag = createServerFn({ method: "POST" })
   .validator(archiveInput)
-  .handler(({ data, context }) => mutate(context, (api) => api.restoreFlag(data.project, data.flag)));
+  .handler(({ data, context }) =>
+    mutate(context, (api) => api.restoreFlag(data.project, data.flag)),
+  );
 
 /** Deletes an archived flag; the server refuses one that is not archived, or that another flag needs. */
 export const deleteFlag = createServerFn({ method: "POST" })
   .validator(archiveInput)
-  .handler(({ data, context }) => mutate(context, (api) => api.deleteFlag(data.project, data.flag)));
+  .handler(({ data, context }) =>
+    mutate(context, (api) => api.deleteFlag(data.project, data.flag)),
+  );
 
 interface DetailInput {
   project: string;

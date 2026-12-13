@@ -59,7 +59,7 @@ function errorText(error: SignInError, retry: number | undefined): ReactNode {
       return retry === undefined
         ? "Too many failed sign-ins. Try again later."
         : `Too many failed sign-ins. Try again in ${retry} seconds.`;
-    case "failed":
+    default:
       return "Signing in did not work. Try again.";
   }
 }
@@ -90,28 +90,7 @@ export const Route = createFileRoute("/sign-in")({
 function SignIn() {
   const { problems, insecure, signInWith } = Route.useLoaderData();
   const { returnTo, failed, error, retry } = Route.useSearch();
-  if (signInWith !== undefined && problems.length > 0) {
-    return (
-      <CenteredLayout title="Sign-in is not configured">
-        <Callout tone="warn" title="Nobody can sign in yet">
-          <Stack gap="xs">
-            <Text>
-              Fix these Worker variables (in <code>apps/web/.dev.vars</code> when running locally):
-            </Text>
-            {problems.map((problem) => (
-              <Text key={problem.variable}>
-                <code>{problem.variable}</code>{" "}
-                {"requirement" in problem
-                  ? problem.requirement
-                  : `must be at least ${problem.minimumLength} characters`}
-                .
-              </Text>
-            ))}
-          </Stack>
-        </Callout>
-      </CenteredLayout>
-    );
-  }
+  if (signInWith !== undefined && problems.length > 0) return <OidcProblems problems={problems} />;
   if (problems.length > 0) {
     return (
       <CenteredLayout title="Sign-in is not configured">
@@ -150,21 +129,7 @@ function SignIn() {
     );
   }
   if (signInWith !== undefined) {
-    return (
-      <CenteredLayout title="Sign in to ToggleSlash">
-        <Stack gap="sm">
-          {error !== undefined && (
-            <Callout tone="danger" title="That did not work">
-              <Text>{errorText(error, retry)}</Text>
-            </Callout>
-          )}
-          {/* A plain link: the Worker's /auth/start answers with the redirect to the issuer. */}
-          <TextLink href={`/auth/start?returnTo=${encodeURIComponent(returnTo)}`}>
-            Sign in with {signInWith}
-          </TextLink>
-        </Stack>
-      </CenteredLayout>
-    );
+    return <OidcSignIn issuer={signInWith} returnTo={returnTo} error={error} retry={retry} />;
   }
   return (
     <CenteredLayout title="Sign in to ToggleSlash">
@@ -189,6 +154,58 @@ function SignIn() {
           <Button type="submit">Sign in</Button>
         </Stack>
       </form>
+    </CenteredLayout>
+  );
+}
+
+type Problem = { variable: string } & ({ requirement: string } | { minimumLength: number });
+
+/** OIDC mode, misconfigured: each variable and what is wrong with it, never its value. */
+function OidcProblems({ problems }: { problems: readonly Problem[] }) {
+  return (
+    <CenteredLayout title="Sign-in is not configured">
+      <Callout tone="warn" title="Nobody can sign in yet">
+        <Stack gap="xs">
+          <Text>
+            Fix these Worker variables (in <code>apps/web/.dev.vars</code> when running locally):
+          </Text>
+          {problems.map((problem) => (
+            <Text key={problem.variable}>
+              <code>{problem.variable}</code>{" "}
+              {"requirement" in problem
+                ? problem.requirement
+                : `must be at least ${problem.minimumLength} characters`}
+              .
+            </Text>
+          ))}
+        </Stack>
+      </Callout>
+    </CenteredLayout>
+  );
+}
+
+interface OidcSignInProps {
+  issuer: string;
+  returnTo: string;
+  error: SignInError | undefined;
+  retry: number | undefined;
+}
+
+/** OIDC mode: a link to the issuer, and why the last attempt failed. */
+function OidcSignIn({ issuer, returnTo, error, retry }: OidcSignInProps) {
+  return (
+    <CenteredLayout title="Sign in to ToggleSlash">
+      <Stack gap="sm">
+        {error !== undefined && (
+          <Callout tone="danger" title="That did not work">
+            <Text>{errorText(error, retry)}</Text>
+          </Callout>
+        )}
+        {/* A plain link: the Worker's /auth/start answers with the redirect to the issuer. */}
+        <TextLink href={`/auth/start?returnTo=${encodeURIComponent(returnTo)}`}>
+          Sign in with {issuer}
+        </TextLink>
+      </Stack>
     </CenteredLayout>
   );
 }

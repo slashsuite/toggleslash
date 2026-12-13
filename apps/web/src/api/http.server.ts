@@ -167,7 +167,8 @@ function sessionRefusal({ status, text, retryAfter }: Answer): Error | undefined
   if (status === 401) return new SessionEnded();
   if (status === 403) {
     const parts = errorParts(text);
-    if (parts !== undefined) return new ApiFailure("forbidden", parts.message, status, parts.message);
+    if (parts !== undefined)
+      return new ApiFailure("forbidden", parts.message, status, parts.message);
   }
   if (status === 429) return new ApiFailure("error", tooManyFailures(retryAfter), status);
   return undefined;

@@ -250,11 +250,12 @@ const notFound = (): Response =>
 async function oidcRoute(
   request: Request,
   secrets: AuthSecrets,
-  oidc: OidcSettings,
   nowMs: number,
   next: (context: RequestContext, rendered?: Request) => Response | Promise<Response>,
 ): Promise<Response> {
+  const { oidc } = secrets;
   const url = new URL(request.url);
+  if (oidc === undefined) return notFound();
   const returnTo = url.searchParams.get("returnTo");
   if (request.method !== "GET") return notFound();
   if (configProblems(secrets).length > 0 || insecureOrigin(request.url)) {
@@ -262,9 +263,11 @@ async function oidcRoute(
   }
   const secret = secrets.sessionSecret ?? "";
   if (url.pathname === "/auth/callback") {
-    return finishSignIn(request, oidc, secret, nowMs, (value, maxAge) =>
-      oidcSessionCookie(request.url, value, maxAge),
-    );
+    return finishSignIn(request, oidc, {
+      sessionSecret: secret,
+      nowMs,
+      sessionCookie: (value, maxAge) => oidcSessionCookie(request.url, value, maxAge),
+    });
   }
   const started = await startSignIn(request, oidc, secret, nowMs);
   if ("redirect" in started) return started.redirect;
@@ -275,6 +278,33 @@ async function oidcRoute(
     page,
   );
   return new Response(rendered.body, { status: started.status, headers: rendered.headers });
+}
+
+const OIDC_PATHS = new Set(["/auth/start", "/auth/callback"]);
+
+interface SignInRequest {
+  request: Request;
+  secrets: AuthSecrets;
+  nowMs: number;
+  signedIn: boolean;
+}
+
+/** `/sign-in`: the password form's POST (404 in OIDC mode), the page, or back where a signed-in user was going. */
+function signInPage(
+  { request, secrets, nowMs, signedIn }: SignInRequest,
+  next: (context: RequestContext, rendered?: Request) => Response | Promise<Response>,
+): Response | Promise<Response> {
+  const { oidc } = secrets;
+  if (request.method === "POST") {
+    return oidc === undefined ? signIn(request, secrets, nowMs) : notFound();
+  }
+  if (signedIn)
+    return redirect(signInPath.after(new URL(request.url).searchParams.get("returnTo")));
+  return next({
+    configProblems: configProblems(secrets),
+    insecureOrigin: insecureOrigin(request.url),
+    ...(oidc === undefined ? {} : { signInWith: issuerHost(oidc.issuer) }),
+  });
 }
 
 /**
@@ -292,22 +322,11 @@ export async function gate(
   if (url.pathname.startsWith("/_serverFn/")) {
     return next({ configProblems: [], insecureOrigin: false });
   }
-  const { oidc } = secrets;
-  if (oidc !== undefined && (url.pathname === "/auth/start" || url.pathname === "/auth/callback")) {
-    return oidcRoute(request, secrets, oidc, nowMs, next);
+  if (secrets.oidc !== undefined && OIDC_PATHS.has(url.pathname)) {
+    return oidcRoute(request, secrets, nowMs, next);
   }
   const signedIn = await hasSession(request, secrets, nowMs);
-  if (url.pathname === "/sign-in") {
-    if (request.method === "POST") {
-      return oidc === undefined ? signIn(request, secrets, nowMs) : notFound();
-    }
-    if (signedIn) return redirect(signInPath.after(url.searchParams.get("returnTo")));
-    return next({
-      configProblems: configProblems(secrets),
-      insecureOrigin: insecureOrigin(request.url),
-      ...(oidc === undefined ? {} : { signInWith: issuerHost(oidc.issuer) }),
-    });
-  }
+  if (url.pathname === "/sign-in") return signInPage({ request, secrets, nowMs, signedIn }, next);
   if (!signedIn) return redirect(signInPath.to(`${url.pathname}${url.search}`));
   return next({ configProblems: [], insecureOrigin: false });
 }

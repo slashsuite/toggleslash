@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 const worker = vi.hoisted(() => ({ env: {} as Record<string, string> }));
-const start = vi.hoisted(() => ({ request: new Request("https://dash.test/"), headers: [] as [string, string][] }));
+const start = vi.hoisted(() => ({
+  request: new Request("https://dash.test/"),
+  headers: [] as [string, string][],
+}));
 
 vi.mock("cloudflare:workers", () => worker);
 vi.mock("@tanstack/react-start/server", () => ({
@@ -29,15 +32,32 @@ const OIDC_ENV = {
 };
 
 type Next = (options?: { context?: unknown }) => Promise<unknown>;
-const server = requireSession.options.server as unknown as (options: { next: Next }) => Promise<unknown>;
+const serverHalf: unknown = requireSession.options.server;
+type ServerHalf = (options: { next: Next }) => Promise<unknown>;
+const isServerHalf = (value: unknown): value is ServerHalf => typeof value === "function";
+function server(options: { next: Next }): Promise<unknown> {
+  if (!isServerHalf(serverHalf)) throw new Error("requireSession has no server half");
+  return serverHalf(options);
+}
+
+function apiOf(made: ReturnType<typeof adminApi>) {
+  if (!made.ok) throw new Error("no api");
+  return made.api;
+}
 
 async function oidcCookie(): Promise<string> {
-  const value = await sealSession(SECRET, { token: USER_TOKEN, email: "ada@example.test", expiresAt: Date.now() + 60_000 });
+  const value = await sealSession(SECRET, {
+    token: USER_TOKEN,
+    email: "ada@example.test",
+    expiresAt: Date.now() + 60_000,
+  });
   return `toggleslash_session=${value}`;
 }
 
 function at(path: string, cookie?: string) {
-  start.request = new Request(`https://dash.test${path}`, { headers: cookie === undefined ? {} : { cookie } });
+  start.request = new Request(`https://dash.test${path}`, {
+    headers: cookie === undefined ? {} : { cookie },
+  });
 }
 
 async function thrown(run: () => Promise<unknown>): Promise<unknown> {
@@ -60,14 +80,14 @@ describe("requireSession, server half", () => {
     const next = vi.fn<Next>();
     const error = await thrown(() => server({ next }));
     expect(error).toBeInstanceOf(Response);
-    expect((error as Response).status).toBe(401);
+    expect(error).toMatchObject({ status: 401 });
     expect(next).not.toHaveBeenCalled();
   });
 
   test("a password-mode cookie is signed out in OIDC mode", async () => {
     at("/_serverFn/abc", `toggleslash_session=${await signSession(SECRET, Date.now())}`);
     const error = await thrown(() => server({ next: vi.fn<Next>() }));
-    expect((error as Response).status).toBe(401);
+    expect(error).toMatchObject({ status: 401 });
   });
 
   test("signed in: the handler gets the user's session in its context", async () => {
@@ -83,8 +103,10 @@ describe("requireSession, server half", () => {
   test("a session the server ended, on a server function: the cookie cleared and a 401", async () => {
     at("/_serverFn/abc", await oidcCookie());
     const error = await thrown(() => server({ next: () => Promise.reject(new SessionEnded()) }));
-    expect((error as Response).status).toBe(401);
-    expect(start.headers).toEqual([["set-cookie", expect.stringMatching(/^toggleslash_session=;.*Max-Age=0/)]]);
+    expect(error).toMatchObject({ status: 401 });
+    expect(start.headers).toEqual([
+      ["set-cookie", expect.stringMatching(/^toggleslash_session=;.*Max-Age=0/)],
+    ]);
   });
 
   test("a session the server ended, while rendering a page: the cookie cleared and a 303 to sign-in", async () => {
@@ -93,7 +115,9 @@ describe("requireSession, server half", () => {
     expect(error).toMatchObject({
       options: { href: "/sign-in?returnTo=%2Fflags%2Fa%3Fproject%3Dshop", statusCode: 303 },
     });
-    expect(start.headers).toEqual([["set-cookie", expect.stringMatching(/^toggleslash_session=;.*Max-Age=0/)]]);
+    expect(start.headers).toEqual([
+      ["set-cookie", expect.stringMatching(/^toggleslash_session=;.*Max-Age=0/)],
+    ]);
   });
 
   test("any other error goes through as it is, and the cookie stays", async () => {
@@ -111,22 +135,31 @@ describe("admin calls in OIDC mode", () => {
       seen.push(new Headers(init.headers).get("authorization"));
       return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
     };
-    const made = adminApi({ mode: "oidc", token: USER_TOKEN, email: "ada@example.test" });
-    if (!made.ok) throw new Error("no api");
-    await made.api.projects();
+    await apiOf(
+      adminApi({ mode: "oidc", token: USER_TOKEN, email: "ada@example.test" }),
+    ).projects();
     expect(seen).toEqual([`Bearer ${USER_TOKEN}`]);
     expect(seen.join()).not.toContain(ROOT);
   });
 
   test("a 401 to the user's token ends the session instead of answering a failure", async () => {
-    seams.fetch = async () => new Response(JSON.stringify({ error: { code: "unauthorized", message: "m" } }), { status: 401 });
+    seams.fetch = async () =>
+      new Response(JSON.stringify({ error: { code: "unauthorized", message: "m" } }), {
+        status: 401,
+      });
     const context = { session: { mode: "oidc", token: USER_TOKEN, email: "ada@example.test" } };
-    expect(await thrown(() => mutate(context, (api) => api.projects()))).toBeInstanceOf(SessionEnded);
+    expect(
+      await thrown(() =>
+        mutate(context, async (api) => {
+          await api.projects();
+        }),
+      ),
+    ).toBeInstanceOf(SessionEnded);
   });
 
   test("a missing API URL is the OIDC unconfigured failure", () => {
     delete worker.env["TOGGLESLASH_API_URL"];
     const made = adminApi({ mode: "oidc", token: USER_TOKEN, email: "e" });
-    expect(made.ok ? null : made.failure).toMatchObject({ kind: "unconfigured", signIn: "oidc" });
+    expect(made).toMatchObject({ ok: false, failure: { kind: "unconfigured", signIn: "oidc" } });
   });
 });

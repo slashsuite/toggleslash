@@ -19,7 +19,9 @@ export function sessionOf(context: unknown): Session | undefined {
   if (Reflect.get(session, "mode") === "password") return { mode: "password" };
   const token: unknown = Reflect.get(session, "token");
   const email: unknown = Reflect.get(session, "email");
-  return Reflect.get(session, "mode") === "oidc" && typeof token === "string" && typeof email === "string"
+  return Reflect.get(session, "mode") === "oidc" &&
+    typeof token === "string" &&
+    typeof email === "string"
     ? { mode: "oidc", token, email }
     : undefined;
 }
