@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { text as readText } from "node:stream/consumers";
 
 /** Throwaway, like the other e2e values: it only means something to this fake API. */
-export const E2E_USER_TOKEN = "e2e-user-session-token-51d9";
+const E2E_USER_TOKEN = "e2e-user-session-token-51d9";
 export const E2E_USER_EMAIL = "ada@example.test";
 
 const state = { ended: false, nonces: new Map<string, string>() };

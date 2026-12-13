@@ -10,7 +10,7 @@ import { base64url, isRecord, open, randomText, seal } from "./sealed.server.ts"
 
 import { encoder, fromBase64url, readCookie, sealSession } from "./sealed.server.ts";
 
-export { openSession, readCookie, sealSession } from "./sealed.server.ts";
+export { openSession, sealSession } from "./sealed.server.ts";
 
 const CALL_TIMEOUT_MS = 10_000;
 
@@ -42,7 +42,7 @@ const FLOW_LABEL = "toggleslash oidc flow cookie v1";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-export const isLoopback = (url: URL): boolean => LOOPBACK_HOSTS.has(url.hostname);
+const isLoopback = (url: URL): boolean => LOOPBACK_HOSTS.has(url.hostname);
 
 /** https, or http only to a loopback host. */
 export function isSecureUrl(text: string): boolean {
@@ -88,7 +88,7 @@ export type SignInError =
   | "rate_limited"
   | "failed";
 
-export function signInErrorPath(returnTo: unknown, error: SignInError, retry?: number): string {
+function signInErrorPath(returnTo: unknown, error: SignInError, retry?: number): string {
   const retryPart = retry === undefined ? "" : `retry=${retry}&`;
   return signInPath.to(returnTo).replace("/sign-in?", `/sign-in?error=${error}&${retryPart}`);
 }
@@ -260,7 +260,7 @@ async function exchange(
 }
 
 /** The ID token's `nonce` claim. Only the payload is decoded: the server checks the signature. */
-export function nonceOf(idToken: string): string | null {
+function nonceOf(idToken: string): string | null {
   const payload = idToken.split(".")[1];
   if (payload === undefined) return null;
   try {

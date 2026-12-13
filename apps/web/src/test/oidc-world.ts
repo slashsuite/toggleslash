@@ -28,7 +28,7 @@ const segment = (value: unknown): string => btoa(JSON.stringify(value)).replaceA
 export const idToken = (nonce: string): string =>
   `${segment({ alg: "RS256" })}.${segment({ nonce, email: EMAIL })}.sig`;
 
-export interface Call {
+interface Call {
   url: string;
   headers: Headers;
   body: string;

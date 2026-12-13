@@ -153,7 +153,7 @@ function refusal(status: number, behindAccess: boolean): ApiFailure | undefined 
 }
 
 /** The text a 429 shows: how long the server asks to wait, when it says. */
-export function tooManyFailures(retryAfter: string | null): string {
+function tooManyFailures(retryAfter: string | null): string {
   return retryAfter !== null && /^\d{1,6}$/.test(retryAfter)
     ? `Too many failed sign-ins. Try again in ${retryAfter} seconds.`
     : "Too many failed sign-ins. Try again later.";
