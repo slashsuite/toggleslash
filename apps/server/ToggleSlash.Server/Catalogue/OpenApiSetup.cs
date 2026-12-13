@@ -20,7 +20,7 @@ public static class OpenApiSetup
                 {
                     Title = "ToggleSlash API",
                     Version = "v1",
-                    Description = "The ToggleSlash server's admin API and SDK read API. Every route under /api/v1 takes `Authorization: Bearer <admin token>`, or a scoped token where its project and permission allow it. " +
+                    Description = "The ToggleSlash server's admin API and SDK read API. Every route under /api/v1 takes `Authorization: Bearer <admin token>`, or a scoped token or a user's session where its project and role allow it; POST /api/v1/sessions takes an OIDC ID token in its body and no bearer. " +
                         "GET /sdk/v1/ruleset and GET /sdk/v1/stream take a server SDK key; GET /sdk/v1/changes takes a client SDK key; POST /sdk/v1/evaluate takes a server or a client SDK key.",
                 };
                 // MapOpenApi fills this from the request's host, so the same server would give a different file per caller.
@@ -31,7 +31,7 @@ public static class OpenApiSetup
                 {
                     Type = SecuritySchemeType.Http,
                     Scheme = "bearer",
-                    Description = "The admin token (read from TOGGLESLASH_ADMIN_TOKEN) or a scoped token on /api/v1, or an SDK key on /sdk/v1.",
+                    Description = "The admin token (read from TOGGLESLASH_ADMIN_TOKEN), a scoped token or a session token on /api/v1, or an SDK key on /sdk/v1.",
                 };
                 return Task.CompletedTask;
             });
@@ -59,6 +59,12 @@ public static class OpenApiSetup
                             ["application/json"] = new OpenApiMediaType { Schema = new OpenApiSchemaReference(nameof(ApiError), context.Document) },
                         },
                     };
+                    // Sign-in is how a caller gets a session, so it takes no bearer.
+                    if (context.Description.ActionDescriptor.EndpointMetadata.OfType<SignInRoute>().Any())
+                    {
+                        return Task.CompletedTask;
+                    }
+
                     operation.Security ??= [];
                     operation.Security.Add(new OpenApiSecurityRequirement
                     {

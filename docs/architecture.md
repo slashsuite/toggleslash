@@ -54,7 +54,24 @@ or environments; that is the API's check to make, and the targeting routes make 
   once. The root token manages them at `/api/v1/projects/{project}/tokens` (`POST` creates, `GET` lists all of them,
   expired and revoked too, `DELETE .../{id}` revokes). An expired or revoked token is the same 401 as an unknown one
   and counts as an auth failure.
-- There are no user accounts yet.
+- **Users and sessions (OIDC):** with `TOGGLESLASH_OIDC_ISSUER` (the issuer URL, HTTPS) and `TOGGLESLASH_OIDC_AUDIENCE`
+  (the OIDC client id) both set, `POST /api/v1/sessions` takes `{ "idToken" }` and no bearer. The server reads the issuer's
+  discovery document and keys (cached for 12 hours, and fetched again, at most once per 5 minutes, when a token's
+  signature does not match them, so a rotated key works on its first use; if the issuer is down, the cached keys stay in
+  use; the discovery document must name the configured issuer, a trailing slash aside, and a failed fetch is not tried
+  again for 30 seconds) and checks the token's
+  signature, `iss`, `aud`, `exp` and `email_verified`. It finds the user by issuer and subject; at the first sign-in it finds
+  the user the root token added by the verified email, lowercase, and binds the issuer and subject to that row. A token that
+  fails a check is 401 `invalid_token` and counts as an auth failure; an unknown email or a user with no grant is 403
+  `no_access`, does not count and makes no row. The answer holds a session token (`tgl_session_<64 hex>`, returned once,
+  stored as a hash and a prefix like an SDK key) that expires 12 hours after sign-in. `DELETE /api/v1/sessions/current`
+  revokes the caller's session. A revoked or expired session is the same 401 as an unknown one. With either setting unset
+  the sign-in route is 404 `oidc_off`, every session token is 401 (turning sign-in off ends the sessions it made), and
+  nothing else changes; the server holds no OIDC secret.
+- **Users and grants** are managed by the root token only (`RootOnlyRoute`): `POST`, `GET /api/v1/users` (the list
+  shows each user's grants), `DELETE /api/v1/users/{email}` (which ends its sessions), and `PUT`, `DELETE
+  /api/v1/users/{email}/grants/{project}` with `{ "role" }`, one of `viewer`, `editor` or `admin`. A user has at most one
+  role per project. Each request reads the session's grants from the database, so a grant change applies to the next request.
 
 The two kinds of SDK key:
 
@@ -74,24 +91,35 @@ means it is valid but not for this route. A 401 does not say which of those it w
 [below](#rate-limits). **413** is a body over 1 MiB (128 KiB on `events`), and **504** (`request_timeout`) a request
 that ran past 30 seconds; both are in [`self-hosting.md`](self-hosting.md#headers-body-size-and-timeouts).
 
-**What a scoped token may reach** is decided in one place, the `admin` policy (`ServerAuth.MayUseAdminRoute`), and every
-admin route stays on that policy. The root token passes everywhere. A scoped token passes only when all of these hold:
+**What a scoped token or a user may reach** is decided in one place, the `admin` policy (`ServerAuth.MayUseAdminRoute`), and every
+admin route stays on that policy. The root token passes everywhere, and anyone passes on the sign-in route. A user's session
+passes on the sign-out route. On a route under `{project}`, a user needs a grant on that project, and its role decides:
+
+| Role | May use |
+| --- | --- |
+| `viewer` | a `GET`, a `HEAD` or a `ReadOnlyRoute`, but not a `ProjectAdminRoute` |
+| `editor` | every route but a `ProjectAdminRoute` |
+| `admin` | every route |
+
+`ProjectAdminRoute` marks the routes that manage credentials and environments: the SDK key routes (the list too), the
+signing-key route, and environment create, `PATCH` and `DELETE`. A `RootOnlyRoute` is closed to every user, project admins
+too. A project the user has no grant on is the same 403 whether or not it exists. A scoped token passes only when all of these hold:
 
 - The route's `{project}` equals the token's project, compared ordinally. Any other project is the same 403 whether or
   not it exists, so a token cannot probe for names.
 - A `read` token: the method is `GET` or `HEAD`, or the route says it is read-only (`ReadOnlyRoute`, which only
   `POST .../environments/{env}/evaluate` carries). A `write` token: any method.
-- The route is not root-only (`RootOnlyRoute`): `POST /api/v1/projects` and the three token routes.
+- The route is not root-only (`RootOnlyRoute`): `POST /api/v1/projects`, the three token routes and the user routes.
 
-`GET /api/v1/projects` is the one route without a `{project}` that a scoped token may call (`OwnProjectListRoute`), and it
-returns only that token's project. Any other route without a `{project}` is root-only by that rule. **A new route under
+`GET /api/v1/projects` is the one route without a `{project}` that a scoped token or a user may call (`OwnProjectListRoute`), and it
+returns only that token's project, or the projects the user has a grant on. Any other route without a `{project}` is root-only by that rule. **A new route under
 `{project}` is not**: it is open to a write token, and to a read token if it is a `GET`, unless it is marked `RootOnlyRoute`. What
-stops one landing unconsidered is a test: `AdminTokenTests` compares every `admin` route with a table of what each token may do, and
-fails until the new route is added.
+stops one landing unconsidered is a test: `AdminTokenTests` compares every `admin` route with a table of what each token and each
+role may do, and fails until the new route is added.
 
 SDK keys are inside that scope on purpose: a write token may create and revoke its project's SDK keys and a read token may
 list them (prefixes only). With `TOGGLESLASH_ADMIN_TOKEN` unset the whole admin API is 503, and that includes live scoped
-tokens. A scoped token is 403 on every SDK route; an SDK key is 403 on every admin route. The token routes are root-only, but a
+tokens and sessions, and the session routes. A scoped token and a session are 403 on every SDK route; an SDK key is 403 on every admin route. The token routes are root-only, but a
 token's create and revoke events are in the project's audit trail, so a scoped token can read their name, permission, prefix and expiry there.
 
 Every error body has one shape, from the framework's own 404 and 405 to an unhandled 500:
@@ -161,6 +189,8 @@ Under `/api/v1`, every route behind the `admin` policy, so for the root token an
 | `POST .../flags/{flag}/environments/{env}/toggle` | set `on` and nothing else |
 | `POST`, `GET /projects/{project}/environments/{env}/segments`; `GET`, `PUT`, `DELETE .../segments/{segment}` | segment CRUD |
 | `POST`, `GET /projects/{project}/tokens`; `DELETE .../tokens/{id}` | scoped API tokens, root token only ([Auth](#auth)) |
+| `POST /sessions`; `DELETE /sessions/current` | sign in with an OIDC ID token, sign out ([Auth](#auth)) |
+| `POST`, `GET /users`; `DELETE /users/{email}`; `PUT`, `DELETE /users/{email}/grants/{project}` | users and their project roles, root token only ([Auth](#auth)) |
 | `GET /projects/{project}/environments/{env}/runtime` | what the server serves for the environment: the ruleset's `etag` (the one `GET /sdk/v1/ruleset` gives a server key), `flagCount`, `generatedAt` and `lastChange` (below); nothing about what an SDK has loaded |
 | `GET /projects/{project}/environments/{env}/rulesets/{hash}` | what the flags were under a ruleset hash the environment served: `etag`, `firstServedAt`, the flags and segments, no salt; `?flag=<key>` narrows it (below) |
 | `POST /projects/{project}/environments/{env}/evaluate` | evaluate a context for any environment, as `POST /sdk/v1/evaluate` does, with no SDK key and nothing recorded; an optional `etag` (a hash the environment served) evaluates against that stored ruleset instead of the current one (below) |
@@ -312,20 +342,22 @@ Under `/api/v1`, every route behind the `admin` policy, so for the root token an
     timestamp. It is on the flag read, the list and the flag writes; the audit trail's snapshots leave it out, since it is not part of
     what an admin wrote.
   - Whether a flag is safe to remove is a judgement on top of these numbers and is not computed here.
-- **Audit trail.** Every admin write (project, environment, flag, config, segment, SDK key and scoped token, each route
-  above that is not a `GET`) adds exactly one `audit_events` row **in the same transaction as the write**: both
+- **Audit trail.** Every admin write (project, environment, flag, config, segment, SDK key, scoped token and role grant, each route
+  above that is not a `GET`, but sign-in, sign-out and the user routes below) adds exactly one `audit_events` row **in the same transaction as the write**: both
   happen or neither does, so a rejected write (400, 404, 409) records nothing and an audit row that cannot be
   written takes its write with it (a 500). A test lists the server's write routes and fails for one without a
   proof, so a new write route cannot skip this. A row holds `occurredAt` (UTC), `actor`, `entityType`
-  (`project`, `environment`, `flag`, `flag_config`, `segment`, `api_key`, `admin_token`), `entityId` (the entity's key; a
+  (`project`, `environment`, `flag`, `flag_config`, `segment`, `api_key`, `admin_token`, `role_grant`), `entityId` (the entity's key; a
   config's is `<flag>/<env>`; an SDK key's or a scoped token's is its numeric id), `action` (`created`, `updated`, `toggled`,
   `archived`, `restored`, `revoked`, `deleted`), the `project`, `environment` and `flag` keys it belongs to
   (null when it does not concern one) and `before` and `after`, the entity as the API shows it
   (null before a create and after a delete). The rows carry keys, not ids, so a deleted segment's history
   stays readable. **Nothing private is stored:** the snapshots are the API's own response shapes, so no plain
   SDK key or token, no hash and no salt (a key or a token shows as its prefix); a test checks every column of every row
-  for them. The `actor` is `admin` for the root token and `token:<id>` for a scoped one, set by the auth handler on
-  the request's database context. **One row per successful
+  for them. The `actor` is `admin` for the root token, `token:<id>` for a scoped one and `user:<email>` for a session, set by the
+  auth handler on the request's database context. A role grant's event is in its project's trail, with the user's email as
+  its `entityId`. Adding a user records nothing, since it has no project yet, and removing one records a `deleted` event per
+  grant it had. Sign-in and sign-out change only a session and record nothing. **One row per successful
   write request**, even when it changes nothing (archiving an archived flag, revoking a revoked key): `before`
   equals `after` then. Creating an environment or a flag is one row, not one per default config it writes.
 - **Reading the trail** takes the `admin` policy, so a scoped token reads its own project's. `GET /projects/{project}/audit` lists a project's events newest first;

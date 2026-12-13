@@ -15,7 +15,8 @@ public static class ApiKeyEndpoints
     public static void MapApiKeyEndpoints(this IEndpointRouteBuilder routes)
     {
         var keys = routes.MapGroup("/api/v1/projects/{project}/environments/{env}/keys")
-            .RequireAuthorization(ServerAuth.AdminPolicy);
+            .RequireAuthorization(ServerAuth.AdminPolicy)
+            .WithMetadata(new ProjectAdminRoute());
         keys.MapPost("", Create);
         keys.MapGet("", List);
         keys.MapDelete("{id:long}", Revoke);

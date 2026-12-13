@@ -14,8 +14,8 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Metric | ToggleSlash | LD | Unleash | Flagsmith | GrowthBook | Split | Optimizely | PostHog | ConfigCat |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | ✅ yes | 31 | 65 | 44 | 44 | 42 | 48 | 39 | 38 | 31 |
-| 🟡 partial | 12 | 0 | 14 | 16 | 19 | 12 | 21 | 20 | 19 |
-| ❌ no | 26 | 4 | 11 | 9 | 8 | 9 | 9 | 11 | 19 |
+| 🟡 partial | 14 | 0 | 14 | 16 | 19 | 12 | 21 | 20 | 19 |
+| ❌ no | 24 | 4 | 11 | 9 | 8 | 9 | 9 | 11 | 19 |
 
 ## Matrix
 
@@ -66,8 +66,8 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Required comments and confirmation | ❌ | ✅ | 🟡 | 🟡 | 🟡 | ✅ | 🟡 | 🟡 | 🟡 |
 | Audit trail | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Dashboard sign-in and sessions | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Role-based access control | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| SSO and SCIM | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
+| Role-based access control | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| SSO and SCIM | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ✅ |
 | Scoped API tokens | 🟡 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | SDK keys | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Private attributes | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -172,8 +172,8 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Required comments and confirmation | ❌ | none |
 | Audit trail | ✅ | `api:/api/v1/projects/{project}/audit`<br>`api:/api/v1/projects/{project}/flags/{flag}/history`<br>`cli:flags history`<br>`dashboard:/audit` |
 | Dashboard sign-in and sessions | 🟡 | `dashboard:/sign-in`<br>`path:apps/web/src/api/auth.server.ts`<br>`path:apps/web/src/api/session-middleware.ts`<br>`test:apps/web/e2e/sign-in.spec.ts`<br>`doc:docs/self-hosting.md` |
-| Role-based access control | ❌ | none |
-| SSO and SCIM | ❌ | none |
+| Role-based access control | 🟡 | `api:/api/v1/users`<br>`api:/api/v1/users/{email}`<br>`api:/api/v1/users/{email}/grants/{project}`<br>`doc:docs/architecture.md`<br>Server only: a user has one role per project (viewer, editor or admin), granted by the root token. No teams, no roles per environment and no custom roles; the CLI and the dashboard do not manage users yet. |
+| SSO and SCIM | 🟡 | `api:/api/v1/sessions`<br>`api:/api/v1/sessions/current`<br>`doc:docs/self-hosting.md`<br>Server only: an OIDC ID token from one configured issuer signs in a user the root token added, to a 12 hour session. No SAML, no SCIM and no groups; the dashboard does not sign in with it yet. |
 | Scoped API tokens | 🟡 | `api:/api/v1/projects/{project}/tokens`<br>`api:/api/v1/projects/{project}/tokens/{id}`<br>`cli:tokens create`<br>`cli:tokens list`<br>`cli:tokens revoke`<br>`doc:docs/architecture.md`<br>A token is limited to one project and to read or write, and always expires; there are no per-environment scopes or custom permissions. |
 | SDK keys | ✅ | `api:/api/v1/projects/{project}/environments/{env}/keys`<br>`api:/api/v1/projects/{project}/environments/{env}/keys/{id}`<br>`cli:keys list`<br>`cli:keys create`<br>`cli:keys revoke`<br>`dashboard:/keys` |
 | Private attributes | ❌ | none |

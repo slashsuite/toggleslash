@@ -801,8 +801,14 @@
       "name": "Role-based access control",
       "description": "Roles, teams and project/environment scoped permissions.",
       "toggleslash": {
-        "status": "no",
-        "evidence": []
+        "status": "partial",
+        "evidence": [
+          "api:/api/v1/users",
+          "api:/api/v1/users/{email}",
+          "api:/api/v1/users/{email}/grants/{project}",
+          "doc:docs/architecture.md"
+        ],
+        "note": "Server only: a user has one role per project (viewer, editor or admin), granted by the root token. No teams, no roles per environment and no custom roles; the CLI and the dashboard do not manage users yet."
       },
       "competitors": {
         "launchdarkly": "yes",
@@ -821,8 +827,13 @@
       "name": "SSO and SCIM",
       "description": "SAML/OIDC sign-in and directory provisioning.",
       "toggleslash": {
-        "status": "no",
-        "evidence": []
+        "status": "partial",
+        "evidence": [
+          "api:/api/v1/sessions",
+          "api:/api/v1/sessions/current",
+          "doc:docs/self-hosting.md"
+        ],
+        "note": "Server only: an OIDC ID token from one configured issuer signs in a user the root token added, to a 12 hour session. No SAML, no SCIM and no groups; the dashboard does not sign in with it yet."
       },
       "competitors": {
         "launchdarkly": "yes",

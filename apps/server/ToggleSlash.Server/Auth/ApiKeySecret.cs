@@ -5,7 +5,7 @@ using ToggleSlash.Server.Data;
 namespace ToggleSlash.Server.Auth;
 
 /// <summary>
-/// A freshly generated SDK key or scoped admin token. <see cref="Plaintext"/> leaves in the creation response and is not kept.
+/// A freshly generated SDK key, scoped admin token or session token. <see cref="Plaintext"/> leaves in the creation response and is not kept.
 /// A class, not a record: a record's generated ToString would print the key into any log line it reached.
 /// </summary>
 public sealed class ApiKeySecret(string plaintext, string hash, string prefix)
@@ -20,6 +20,11 @@ public sealed class ApiKeySecret(string plaintext, string hash, string prefix)
     public static ApiKeySecret Generate(ApiKeyKind kind) => Generate(kind == ApiKeyKind.Server ? "tgl_server_" : "tgl_client_");
 
     public static ApiKeySecret GenerateAdminToken() => Generate("tgl_admin_");
+
+    /// <summary>The start of every session token, so the bearer handler looks for a session only when it is one.</summary>
+    public const string SessionStart = "tgl_session_";
+
+    public static ApiKeySecret GenerateSession() => Generate(SessionStart);
 
     private static ApiKeySecret Generate(string start)
     {

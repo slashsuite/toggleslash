@@ -162,6 +162,53 @@ public sealed class AdminToken
     public DateTime? RevokedAt { get; set; }
 }
 
+/// <summary>
+/// A person who signs in with the configured OIDC issuer. A root admin adds the row by email; the first sign-in binds
+/// the issuer's subject to it, and every later sign-in finds the row by that subject.
+/// </summary>
+public sealed class User
+{
+    public long Id { get; set; }
+
+    /// <summary>Lowercase, unique: the address the admin added, and what the audit trail names.</summary>
+    public required string Email { get; set; }
+
+    /// <summary>The issuer and subject of the first sign-in. Both null until then; a unique pair once set.</summary>
+    public string? Issuer { get; set; }
+
+    public string? Subject { get; set; }
+
+    public string? DisplayName { get; set; }
+    public required DateTime CreatedAt { get; set; }
+    public DateTime? LastSignInAt { get; set; }
+}
+
+/// <summary>A user's one role on one project: viewer, editor or admin (see <c>ProjectRoles</c>).</summary>
+public sealed class RoleGrant
+{
+    public long Id { get; set; }
+    public required long UserId { get; set; }
+    public required long ProjectId { get; set; }
+    public required string Role { get; set; }
+}
+
+/// <summary>A sign-in. Only its hash is stored; the plain session token is answered once, by the sign-in route.</summary>
+public sealed class UserSession
+{
+    public long Id { get; set; }
+    public required long UserId { get; set; }
+
+    /// <summary>SHA-256 of the plain session token, lowercase hex.</summary>
+    public required string Hash { get; set; }
+
+    /// <summary>The token's first characters, for display.</summary>
+    public required string Prefix { get; set; }
+
+    public required DateTime CreatedAt { get; set; }
+    public required DateTime ExpiresAt { get; set; }
+    public DateTime? RevokedAt { get; set; }
+}
+
 /// <summary>Who changed what. No foreign keys: an event outlives the entity it describes.</summary>
 public sealed class AuditEvent
 {
