@@ -23,6 +23,8 @@ public static class SessionEndpoints
 
     public sealed record SignInResponse(string Token, string Prefix, DateTime ExpiresAt, SessionUser User);
 
+    public sealed record SessionStatus(string Email, string? DisplayName, GrantSummary[] Grants, DateTime ExpiresAt);
+
     public static void MapSessionEndpoints(this IEndpointRouteBuilder routes)
     {
         var sessions = routes.MapGroup("/api/v1/sessions")
@@ -39,8 +41,13 @@ public static class SessionEndpoints
             .Produces<ApiError>(StatusCodes.Status404NotFound)
             .Produces<ApiError>(StatusCodes.Status429TooManyRequests)
             .Produces<ApiError>(StatusCodes.Status503ServiceUnavailable);
+        sessions.MapGet("current", Current)
+            .WithMetadata(new SessionRoute())
+            .WithName("currentSession")
+            .Produces<SessionStatus>()
+            .Produces<ApiError>(StatusCodes.Status404NotFound);
         sessions.MapDelete("current", SignOut)
-            .WithMetadata(new SignOutRoute())
+            .WithMetadata(new SessionRoute())
             .WithName("signOut")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiError>(StatusCodes.Status404NotFound);
@@ -123,6 +130,27 @@ public static class SessionEndpoints
         return Results.Json(
             new SignInResponse(secret.Plaintext, session.Prefix, session.ExpiresAt, new SessionUser(user.Email, user.DisplayName, grants)),
             statusCode: StatusCodes.Status201Created);
+    }
+
+    /// <summary>
+    /// The caller's own session: who it is, its grants read now, and when it ends. The root token has no session.
+    /// </summary>
+    private static async Task<IResult> Current(ClaimsPrincipal caller, ToggleSlashDbContext database, CancellationToken cancellation)
+    {
+        if (ServerAuth.SessionId(caller) is not { } id)
+        {
+            return ApiError.Result(StatusCodes.Status404NotFound, "not_found", "This credential is not a session.");
+        }
+        var session = await database.UserSessions.AsNoTracking()
+            .Where(s => s.Id == id)
+            .Join(database.Users, s => s.UserId, u => u.Id, (s, u) => new { u.Id, u.Email, u.DisplayName, s.ExpiresAt })
+            .SingleOrDefaultAsync(cancellation);
+        if (session is null)
+        {
+            return ApiError.Result(StatusCodes.Status404NotFound, "not_found", "This credential is not a session.");
+        }
+        var grants = await GrantsOf(database, session.Id, cancellation);
+        return Results.Json(new SessionStatus(session.Email, session.DisplayName, grants, session.ExpiresAt));
     }
 
     /// <summary>Ends the caller's own session. The root token has no session to end.</summary>
