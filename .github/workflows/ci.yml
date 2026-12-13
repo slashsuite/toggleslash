@@ -324,7 +324,6 @@ jobs:
           toggle runbook-a true
           at_cold=$(read_flags)
           [ "$at_cold" != "$at_online" ]
-          sleep 1   # a new second, so the cold backup's name differs from any earlier one
 
           # Cold backup.
           backup="toggleslash-backup-$(date +%Y%m%d-%H%M%S)"
@@ -345,8 +344,9 @@ jobs:
             verify /restore/toggleslash.db
 
           # Change a flag, restore the online backup: the flags are back to when it was taken.
+          before=$(read_flags)
           toggle runbook-b true
-          [ "$(read_flags)" != "$at_online" ]
+          [ "$(read_flags)" != "$before" ]
           backup="$online"
           docker compose stop server
           docker compose run --rm --no-deps --user 0 --entrypoint bash \
@@ -357,8 +357,9 @@ jobs:
           same "$at_online" "$(read_flags)"
 
           # Change a flag, restore the cold backup directory: the flags are back to when it was taken.
+          before=$(read_flags)
           toggle runbook-b true
-          [ "$(read_flags)" != "$at_cold" ]
+          [ "$(read_flags)" != "$before" ]
           backup="$cold"
           docker compose stop server
           docker compose run --rm --no-deps --user 0 --entrypoint bash \

@@ -68,6 +68,7 @@ serving. It uses SQLite's `VACUUM INTO` on a connection of its own, which reads 
 does not block the server's writes. It writes a new file only: it refuses an out file that already exists,
 and creates the out file's directory when there is none. The copy is one file (no `-wal` or `-shm` beside
 it), and it is verified (below) before it is kept; a copy that fails is removed and the command exits 1.
+The verify step needs room for one more copy in the container's temp directory, so a backup needs room for two.
 On success it prints the out path, its size in bytes and the latest migration it holds, and exits 0.
 
 ```bash
