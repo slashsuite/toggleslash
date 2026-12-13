@@ -33,6 +33,7 @@ public static class EnvironmentEndpoints
             .WithTags("Environments");
 
         environments.MapPost("", Create)
+            .WithMetadata(new ProjectAdminRoute())
             .WithName("createEnvironment")
             .Produces<EnvironmentResponse>(StatusCodes.Status201Created)
             .Produces<ApiError>(StatusCodes.Status400BadRequest)
@@ -47,17 +48,20 @@ public static class EnvironmentEndpoints
             .Produces<EnvironmentResponse>()
             .Produces<ApiError>(StatusCodes.Status404NotFound);
         environments.MapPatch("{env}", Update)
+            .WithMetadata(new ProjectAdminRoute())
             .WithName("updateEnvironment")
             .Produces<EnvironmentResponse>()
             .Produces<ApiError>(StatusCodes.Status400BadRequest)
             .Produces<ApiError>(StatusCodes.Status404NotFound)
             .Produces<ApiError>(StatusCodes.Status409Conflict);
         environments.MapPost("{env}/signing-key", CreateSigningKey)
+            .WithMetadata(new ProjectAdminRoute())
             .WithName("createSigningKey")
             .WithSummary("Makes a new ECDSA P-256 signing key for secure mode and answers its private half, once. It replaces any key the environment had, so signatures made with that one stop verifying at once.")
             .Produces<SigningKeyResponse>(StatusCodes.Status201Created)
             .Produces<ApiError>(StatusCodes.Status404NotFound);
         environments.MapDelete("{env}", Delete)
+            .WithMetadata(new ProjectAdminRoute())
             .WithName("deleteEnvironment")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiError>(StatusCodes.Status404NotFound)

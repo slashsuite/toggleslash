@@ -59,13 +59,13 @@ public static class ProjectEndpoints
         return Results.Created($"/api/v1/projects/{project.Key}", Describe(project));
     }
 
-    /// <summary>Every project for the root token; a scoped token sees only its own.</summary>
+    /// <summary>Every project for the root token; a scoped token sees only its own, and a user only those it has a grant on.</summary>
     private static async Task<IResult> List(ClaimsPrincipal user, ToggleSlashDbContext database, CancellationToken cancellation)
     {
         var visible = database.Projects.AsNoTracking();
-        if (ServerAuth.TokenProject(user) is { } own)
+        if (ServerAuth.VisibleProjects(user) is { } own)
         {
-            visible = visible.Where(p => p.Key == own);
+            visible = visible.Where(p => own.Contains(p.Key));
         }
         var projects = await visible.OrderBy(p => p.Id).ToListAsync(cancellation);
         return Results.Json(projects.Select(Describe));

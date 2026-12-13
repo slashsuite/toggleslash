@@ -16,6 +16,9 @@ public sealed partial class ToggleSlashDbContext(DbContextOptions<ToggleSlashDbC
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<AdminToken> AdminTokens => Set<AdminToken>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<RoleGrant> RoleGrants => Set<RoleGrant>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<FlagUsageDaily> FlagUsageDaily => Set<FlagUsageDaily>();
     public DbSet<StoredRuleset> RulesetSnapshots => Set<StoredRuleset>();
 
@@ -91,6 +94,30 @@ public sealed partial class ToggleSlashDbContext(DbContextOptions<ToggleSlashDbC
                 permission => permission == AdminTokenPermission.Write ? "write" : "read",
                 permission => permission == "write" ? AdminTokenPermission.Write : AdminTokenPermission.Read);
             token.HasIndex(t => t.Hash).IsUnique();
+        });
+
+        modelBuilder.Entity<User>(user =>
+        {
+            user.ToTable("users");
+            user.HasIndex(u => u.Email).IsUnique();
+            // SQLite counts every NULL as distinct, so the rows not yet signed in do not clash.
+            user.HasIndex(u => new { u.Issuer, u.Subject }).IsUnique();
+        });
+
+        modelBuilder.Entity<RoleGrant>(grant =>
+        {
+            grant.ToTable("role_grants", table =>
+                table.HasCheckConstraint("ck_role_grants_role", "role IN ('viewer', 'editor', 'admin')"));
+            grant.HasOne<User>().WithMany().HasForeignKey(g => g.UserId).OnDelete(DeleteBehavior.Cascade);
+            grant.HasOne<Project>().WithMany().HasForeignKey(g => g.ProjectId);
+            grant.HasIndex(g => new { g.UserId, g.ProjectId }).IsUnique();
+        });
+
+        modelBuilder.Entity<UserSession>(session =>
+        {
+            session.ToTable("user_sessions");
+            session.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            session.HasIndex(s => s.Hash).IsUnique();
         });
 
         modelBuilder.Entity<AuditEvent>(audit =>

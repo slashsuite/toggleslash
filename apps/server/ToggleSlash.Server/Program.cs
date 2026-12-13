@@ -67,6 +67,8 @@ app.MapEnvironmentEndpoints();
 app.MapFlagEndpoints();
 app.MapApiKeyEndpoints();
 app.MapAdminTokenEndpoints();
+app.MapSessionEndpoints();
+app.MapUserEndpoints();
 app.MapConfigEndpoints();
 app.MapFlagStateEndpoints();
 app.MapSegmentEndpoints();

@@ -79,6 +79,12 @@ public sealed class AuditWriteTests : IDisposable
             return server.Delete($"{Shop}/flags/banner");
         }, HttpStatusCode.NoContent, "flag", "deleted");
         yield return new("DELETE /api/v1/projects/{project}/environments/{env}", () => server.Delete($"{Shop}/environments/staging"), HttpStatusCode.NoContent, "environment", "deleted");
+        yield return new("PUT /api/v1/users/{email}/grants/{project}", async () =>
+        {
+            await ApiServer.Expect(HttpStatusCode.Created, await server.Post("/api/v1/users", new { email = "ada@example.test" }));
+            return await server.Put("/api/v1/users/ada@example.test/grants/shop", new { role = "editor" });
+        }, HttpStatusCode.OK, "role_grant", "created");
+        yield return new("DELETE /api/v1/users/{email}/grants/{project}", () => server.Delete("/api/v1/users/ada@example.test/grants/shop"), HttpStatusCode.NoContent, "role_grant", "deleted");
     }
 
     [Fact]
@@ -103,6 +109,18 @@ public sealed class AuditWriteTests : IDisposable
     /// </summary>
     private static readonly string[] ReadOnlyPosts = ["POST /api/v1/projects/{project}/environments/{env}/evaluate"];
 
+    /// <summary>
+    /// Writes that are not one event in a project's trail. Sign-in and sign-out change only a session, which is its own
+    /// record. A new user has no project yet. Removing a user records one event per grant it had, which SessionTests proves.
+    /// </summary>
+    private static readonly string[] NotOneProjectEvent =
+    [
+        "POST /api/v1/sessions",
+        "DELETE /api/v1/sessions/current",
+        "POST /api/v1/users",
+        "DELETE /api/v1/users/{email}",
+    ];
+
     [Fact]
     public void The_steps_cover_every_write_route_the_server_has()
     {
@@ -113,7 +131,7 @@ public sealed class AuditWriteTests : IDisposable
                 .Where(method => method != "GET")
                 .Select(method => $"{method} {e.RoutePattern.RawText}"))
             .Select(route => route.TrimEnd('/'))
-            .Where(route => !ReadOnlyPosts.Contains(route))
+            .Where(route => !ReadOnlyPosts.Contains(route) && !NotOneProjectEvent.Contains(route))
             .Order()
             .ToList();
 

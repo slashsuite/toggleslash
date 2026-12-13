@@ -17,6 +17,9 @@ internal static class AuditEntity
     public const string Segment = "segment";
     public const string ApiKey = "api_key";
     public const string AdminToken = "admin_token";
+
+    /// <summary>A user's role on a project. Its id is the user's email; its project is the grant's.</summary>
+    public const string RoleGrant = "role_grant";
 }
 
 internal static class AuditAction
@@ -47,6 +50,9 @@ internal static class AuditLog
 
     /// <summary>The actor of a write made with a scoped token: the id says which one, and never anything secret.</summary>
     public static string ScopedToken(long id) => $"token:{id.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>The actor of a write made in a user's session: the email the admin added.</summary>
+    public static string User(string email) => $"user:{email}";
 
     private static readonly JsonSerializerOptions SnapshotOptions = new(JsonSerializerDefaults.Web);
 

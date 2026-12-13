@@ -97,7 +97,8 @@ public sealed class SessionTests : IDisposable
             d.IssuedAt = DateTime.UtcNow.AddHours(-2);
             d.NotBefore = DateTime.UtcNow.AddHours(-2);
             d.Expires = DateTime.UtcNow.AddHours(-1);
-        },
+        }
+        ,
         "bad signature" => d => d.SigningCredentials = FakeIssuer.SignedBy(RSA.Create(2048)),
         "email not verified" => d => d.Claims["email_verified"] = false,
         "no email_verified" => d => d.Claims.Remove("email_verified"),
@@ -286,13 +287,19 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
-    public async Task Removing_a_user_ends_its_sessions()
+    public async Task Removing_a_user_ends_its_sessions_and_records_each_grant()
     {
         await SeedShop();
+        await server.SeedProject("other");
         var session = await server.SignedIn(issuer, Ada, "shop", "admin");
+        await server.Grant(Ada, "other", "viewer");
+        var before = server.AuditRows().Count;
 
         await ApiServer.Expect(HttpStatusCode.NoContent, await server.Delete($"{Users}/{Ada}"));
 
+        var removed = server.AuditRows().Skip(before).ToList();
+        Assert.Equal(["other deleted", "shop deleted"], removed.Select(r => $"{r.Project} {r.Action}").Order(StringComparer.Ordinal));
+        Assert.All(removed, r => Assert.Equal(("role_grant", Ada, "admin"), (r.EntityType, r.EntityId, r.Actor)));
         await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "unauthorized", await server.Send(HttpMethod.Get, Shop, Bearer(session)));
         Assert.Equal(0, CountOf("users"));
         Assert.Equal(0, CountOf("role_grants"));

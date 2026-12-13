@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.IdentityModel.Protocols;
 using ToggleSlash.Server.Data;
 
 namespace ToggleSlash.Server.Auth;
@@ -38,6 +40,18 @@ public static class ServerAuth
     /// <summary>A scoped token's permission: <see cref="ReadPermission"/> or <see cref="WritePermission"/>.</summary>
     public const string TokenPermissionClaim = "toggleslash:token-permission";
 
+    /// <summary>A signed-in user's session. Not a policy name: like a scoped token, it reaches admin routes only through <see cref="MayUseAdminRoute"/>.</summary>
+    public const string UserPrincipal = "user";
+
+    /// <summary>The session itself: <c>user_sessions.id</c>, for sign-out.</summary>
+    public const string SessionClaim = "toggleslash:session";
+
+    /// <summary>The signed-in user: <c>users.id</c>.</summary>
+    public const string UserClaim = "toggleslash:user";
+
+    /// <summary>One per grant the user has: <c>&lt;project key&gt; &lt;role&gt;</c>, read from the database on every request.</summary>
+    public const string GrantClaim = "toggleslash:grant";
+
     public const string ReadPermission = "read";
     public const string WritePermission = "write";
 
@@ -59,6 +73,23 @@ public static class ServerAuth
     /// <summary>The project a scoped token is limited to; null for any other credential.</summary>
     public static string? TokenProject(ClaimsPrincipal user) => user.FindFirst(TokenProjectClaim)?.Value;
 
+    /// <summary>
+    /// The projects this caller may see in the project list: null for the root token (every project), the one project
+    /// of a scoped token, the granted projects of a user.
+    /// </summary>
+    public static IReadOnlyList<string>? VisibleProjects(ClaimsPrincipal user) =>
+        TokenProject(user) is { } own ? [own]
+        : user.FindFirst(PrincipalClaim)?.Value == UserPrincipal ? [.. user.FindAll(GrantClaim).Select(c => c.Value.Split(' ')[0])]
+        : null;
+
+    /// <summary>The session of a signed-in user; null for any other credential.</summary>
+    public static long? SessionId(ClaimsPrincipal user) =>
+        user.FindFirst(SessionClaim)?.Value is { } id ? long.Parse(id, System.Globalization.CultureInfo.InvariantCulture) : null;
+
+    /// <summary>A user's role on this project, from its grant claims; null with no grant there.</summary>
+    private static string? RoleOn(ClaimsPrincipal user, string project) =>
+        user.FindAll(GrantClaim).Select(c => c.Value.Split(' ')).FirstOrDefault(g => string.Equals(g[0], project, StringComparison.Ordinal))?[1];
+
     /// <summary>Null when the variable is unset or blank. The server never makes one up.</summary>
     public static string? AdminToken(IConfiguration configuration) =>
         string.IsNullOrWhiteSpace(configuration[AdminTokenSetting]) ? null : configuration[AdminTokenSetting];
@@ -73,6 +104,9 @@ public static class ServerAuth
         services.AddAuthentication(Scheme)
             .AddScheme<AuthenticationSchemeOptions, BearerAuthenticationHandler>(Scheme, null);
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, AdminUnsetResultHandler>();
+        // TryAdd, so a test can put its own issuer's documents in place of the network.
+        services.TryAddSingleton<IDocumentRetriever>(new HttpDocumentRetriever { RequireHttps = true });
+        services.AddSingleton<OidcVerifier>();
         services.AddAuthorizationBuilder()
             .AddPolicy(AdminPolicy, policy => policy.RequireAssertion(context => MayUseAdminRoute(context.User, context.Resource as HttpContext)))
             .AddPolicy(ServerKeyPolicy, policy => policy.RequireClaim(PrincipalClaim, ServerKeyPolicy))
@@ -85,12 +119,15 @@ public static class ServerAuth
         permission == AdminTokenPermission.Write ? WritePermission : ReadPermission;
 
     /// <summary>
-    /// The one place that says what may use an admin route. The root token may use all of them. A scoped token needs
-    /// its own project in the route, and a route with no <c>{project}</c> is closed to it unless it is marked
-    /// <see cref="OwnProjectListRoute"/>. A read token also needs a GET, a HEAD or a <see cref="ReadOnlyRoute"/>.
-    /// A <see cref="RootOnlyRoute"/> is closed to every scoped token. A credential or a permission it does not know is a
-    /// no. A new route under <c>{project}</c> is open by these rules until marked otherwise; the route table in
-    /// AdminTokenTests is what makes someone decide.
+    /// The one place that says what may use an admin route. The root token may use all of them, and anyone may use the
+    /// <see cref="SignInRoute"/>. A <see cref="RootOnlyRoute"/> is closed to everyone else. A user may use the
+    /// <see cref="SignOutRoute"/>. Otherwise a scoped token or a user needs the route's <c>{project}</c>, and a route
+    /// with no <c>{project}</c> is closed to it unless it is marked <see cref="OwnProjectListRoute"/>. On its project:
+    /// a write token and a user's admin role may use every route; an editor every route but a
+    /// <see cref="ProjectAdminRoute"/>; a read token a GET, a HEAD or a <see cref="ReadOnlyRoute"/>; a viewer the same
+    /// but a <see cref="ProjectAdminRoute"/>. A credential, a permission or a role it does not know is a no. A new
+    /// route under <c>{project}</c> is open by these rules until marked otherwise; the route table in AdminTokenTests
+    /// is what makes someone decide.
     /// </summary>
     private static bool MayUseAdminRoute(ClaimsPrincipal user, HttpContext? http)
     {
@@ -99,14 +136,40 @@ public static class ServerAuth
         {
             return true;
         }
-        if (principal != ScopedTokenPrincipal || http?.GetEndpoint()?.Metadata is not { } metadata || metadata.GetMetadata<RootOnlyRoute>() is not null)
+        if (http?.GetEndpoint()?.Metadata is not { } metadata)
         {
             return false;
+        }
+        if (metadata.GetMetadata<SignInRoute>() is not null)
+        {
+            return true;
+        }
+        if (principal is not (ScopedTokenPrincipal or UserPrincipal) || metadata.GetMetadata<RootOnlyRoute>() is not null)
+        {
+            return false;
+        }
+        if (principal == UserPrincipal && metadata.GetMetadata<SignOutRoute>() is not null)
+        {
+            return true;
         }
         if (http.Request.RouteValues[ProjectRouteValue] is not string project)
         {
             return metadata.GetMetadata<OwnProjectListRoute>() is not null;
         }
+
+        var reads = HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method) || metadata.GetMetadata<ReadOnlyRoute>() is not null;
+        var projectAdmin = metadata.GetMetadata<ProjectAdminRoute>() is not null;
+        if (principal == UserPrincipal)
+        {
+            return RoleOn(user, project) switch
+            {
+                ProjectRoles.Admin => true,
+                ProjectRoles.Editor => !projectAdmin,
+                ProjectRoles.Viewer => reads && !projectAdmin,
+                _ => false,
+            };
+        }
+
         if (!string.Equals(project, TokenProject(user), StringComparison.Ordinal))
         {
             return false;
@@ -114,7 +177,7 @@ public static class ServerAuth
         return user.FindFirst(TokenPermissionClaim)?.Value switch
         {
             WritePermission => true,
-            ReadPermission => HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method) || metadata.GetMetadata<ReadOnlyRoute>() is not null,
+            ReadPermission => reads,
             _ => false,
         };
     }
@@ -137,5 +200,14 @@ public sealed class RootOnlyRoute;
 /// <summary>Endpoint metadata: an admin route that is not a GET and changes and records nothing, so a read token may use it.</summary>
 public sealed class ReadOnlyRoute;
 
-/// <summary>Endpoint metadata: an admin route with no <c>{project}</c> that shows a scoped token its own project and no other.</summary>
+/// <summary>Endpoint metadata: an admin route with no <c>{project}</c> that shows a scoped token or a user its own projects and no other.</summary>
 public sealed class OwnProjectListRoute;
+
+/// <summary>Endpoint metadata: a route under <c>{project}</c> that manages credentials or environments, closed to a project's viewers and editors.</summary>
+public sealed class ProjectAdminRoute;
+
+/// <summary>Endpoint metadata: the sign-in route, which takes no bearer and is open to anyone while the admin API is on.</summary>
+public sealed class SignInRoute;
+
+/// <summary>Endpoint metadata: the sign-out route, open to every signed-in user whatever its role.</summary>
+public sealed class SignOutRoute;

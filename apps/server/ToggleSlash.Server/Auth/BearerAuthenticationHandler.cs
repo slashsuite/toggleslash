@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -14,7 +15,7 @@ namespace ToggleSlash.Server.Auth;
 
 /// <summary>
 /// Resolves <c>Authorization: Bearer &lt;token&gt;</c> to the admin, to an SDK key's environment and kind, or to a
-/// scoped admin token's project and permission. One scheme for all of them, so a valid credential on the wrong route is a 403 and only a bad one is a 401.
+/// scoped admin token's project and permission, or to a signed-in user's session and grants. One scheme for all of them, so a valid credential on the wrong route is a 403 and only a bad one is a 401.
 /// Nothing here logs the token, and a failure message never quotes it.
 /// </summary>
 public sealed class BearerAuthenticationHandler(
@@ -63,6 +64,11 @@ public sealed class BearerAuthenticationHandler(
         }
 
         var hash = ApiKeySecret.HashOf(token);
+        if (token.StartsWith(ApiKeySecret.SessionStart, StringComparison.Ordinal))
+        {
+            return await UserSession(hash, ip);
+        }
+
         var key = await database.ApiKeys.AsNoTracking()
             .SingleOrDefaultAsync(k => k.Hash == hash && k.RevokedAt == null, Context.RequestAborted);
         if (key is not null)
@@ -89,6 +95,36 @@ public sealed class BearerAuthenticationHandler(
             new Claim(ServerAuth.TokenClaim, scoped.Id.ToString()),
             new Claim(ServerAuth.TokenProjectClaim, scoped.Project),
             new Claim(ServerAuth.TokenPermissionClaim, ServerAuth.PermissionWord(scoped.Permission)));
+    }
+
+    /// <summary>
+    /// A live session: the user, with its grants as they are now, so a grant change or removal applies to the next
+    /// request. A session past its expiry or revoked is the same 401 as an unknown one, and counts the same.
+    /// </summary>
+    private async Task<AuthenticateResult> UserSession(string hash, string ip)
+    {
+        var now = DateTime.UtcNow;
+        var session = await database.UserSessions.AsNoTracking()
+            .Where(s => s.Hash == hash && s.RevokedAt == null && s.ExpiresAt > now)
+            .Join(database.Users, s => s.UserId, u => u.Id, (s, u) => new { s.Id, UserId = u.Id, u.Email })
+            .SingleOrDefaultAsync(Context.RequestAborted);
+        if (session is null)
+        {
+            limiter.RecordAuthFailure(ip);
+            return AuthenticateResult.Fail("The token is not a live session.");
+        }
+
+        var grants = await database.RoleGrants.AsNoTracking()
+            .Where(g => g.UserId == session.UserId)
+            .Join(database.Projects, g => g.ProjectId, p => p.Id, (g, p) => new { p.Key, g.Role })
+            .ToListAsync(Context.RequestAborted);
+        database.AuditActor = AuditLog.User(session.Email);
+        return Success([
+            new Claim(ServerAuth.PrincipalClaim, ServerAuth.UserPrincipal),
+            new Claim(ServerAuth.SessionClaim, session.Id.ToString(CultureInfo.InvariantCulture)),
+            new Claim(ServerAuth.UserClaim, session.UserId.ToString(CultureInfo.InvariantCulture)),
+            .. grants.Select(g => new Claim(ServerAuth.GrantClaim, $"{g.Key} {g.Role}")),
+        ]);
     }
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
