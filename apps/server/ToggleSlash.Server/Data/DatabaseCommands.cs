@@ -81,7 +81,8 @@ public static class DatabaseCommands
             return 1;
         }
 
-        var check = Check(target);
+        // The copy is in DELETE mode in a directory this command writes to, so it is checked where it is.
+        var check = CheckInPlace(target);
         if (check.Problem is not null)
         {
             Remove(target);
@@ -108,7 +109,7 @@ public static class DatabaseCommands
             return 2;
         }
 
-        var check = Check(Path.GetFullPath(path));
+        var check = Check(Path.GetFullPath(path), error);
         if (check.Problem is not null)
         {
             output.WriteLine($"fail {check.Problem}");
@@ -126,7 +127,7 @@ public static class DatabaseCommands
     /// directory of its own with the -wal beside the file, when there is one, so a cold copy taken after an unclean stop
     /// is checked with the writes its -wal holds, and the file and its directory are left as they were.
     /// </summary>
-    private static Result Check(string path)
+    private static Result Check(string path, TextWriter error)
     {
         if (!File.Exists(path))
         {
@@ -143,7 +144,7 @@ public static class DatabaseCommands
             {
                 File.Copy($"{path}-wal", $"{copy}-wal");
             }
-            return CheckCopy(copy);
+            return CheckInPlace(copy);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -157,12 +158,13 @@ public static class DatabaseCommands
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                // A copy left in the temp directory is not worth failing a check that already has its answer.
+                // The check already has its answer; the copy left behind holds the data, so say where it is.
+                error.WriteLine($"warning: could not remove {scratch!.FullName}: {exception.Message}");
             }
         }
     }
 
-    private static Result CheckCopy(string path)
+    private static Result CheckInPlace(string path)
     {
         try
         {
