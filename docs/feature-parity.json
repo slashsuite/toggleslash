@@ -814,9 +814,12 @@
           "cli:users ungrant",
           "cli:users remove",
           "path:packages/cli/src/commands/users.ts",
+          "path:apps/web/src/api/grants.ts",
+          "test:apps/web/src/routes/-tests/roles.dom.test.tsx",
+          "test:apps/web/e2e/oidc-roles.spec.ts",
           "doc:docs/architecture.md"
         ],
-        "note": "A user has one role per project (viewer, editor or admin), granted by the root token. No teams, no roles per environment and no custom roles; the CLI manages users and grants (`toggleslash users`); the dashboard does not yet."
+        "note": "A user has one role per project (viewer, editor or admin), granted by the root token. No teams, no roles per environment and no custom roles; the CLI manages users and grants (`toggleslash users`). The dashboard shows each user only the controls their role allows, and has no page to manage users or grants."
       },
       "competitors": {
         "launchdarkly": "yes",

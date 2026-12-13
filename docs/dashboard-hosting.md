@@ -51,6 +51,15 @@ the dashboard's origin followed by `/auth/callback` as the redirect URI, and set
 `TOGGLESLASH_OIDC_AUDIENCE` to the same client id. The server's per-IP rate limit then sees the Worker's
 address for every person.
 
+Each person then sees only what their role on the project allows. The Worker reads their roles from
+`GET /api/v1/sessions/current` once per page change. A viewer reads flags, targeting and segments as text, with
+no control that changes them. An editor changes flags, targeting and segments. Only a project admin sees the
+SDK keys page and creates, renames or deletes environments, makes a signing key or turns secure mode on or off.
+If the roles cannot be read (any failure but a 401, which ends the session), the dashboard is read-only on every
+project and says so until the next page change reads them again. The server still checks every call against the
+role, so a hidden control is for clarity, not the guard. With the operator password there are no roles: the
+operator can do everything. Users and grants are managed with `toggleslash users`; the dashboard has no page for them.
+
 The two Access values go together: with only one of them set, the dashboard refuses to call the admin API
 and shows that it is not configured, naming both. With neither set it calls without Access headers, which
 is how local runs, `bun run stack` and the tests work.
