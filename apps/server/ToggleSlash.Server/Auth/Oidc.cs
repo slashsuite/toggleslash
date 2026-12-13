@@ -24,6 +24,7 @@ public sealed class OidcVerifier : IDisposable
 
     private static readonly TimeSpan KeepFor = TimeSpan.FromHours(12);
     private static readonly TimeSpan RefetchAtMostEvery = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan WaitAfterAFailedFetch = TimeSpan.FromSeconds(30);
 
     private readonly string? issuer;
     private readonly string? audience;
@@ -34,6 +35,7 @@ public sealed class OidcVerifier : IDisposable
     private OpenIdConnectConfiguration? cached;
     private DateTime nextFetch;
     private DateTime lastRefetch = DateTime.MinValue;
+    private Exception? lastFailure;
 
     public OidcVerifier(IConfiguration configuration, IDocumentRetriever retriever)
     {
@@ -87,14 +89,15 @@ public sealed class OidcVerifier : IDisposable
             return null;
         }
         token.TryGetPayloadValue<string>("name", out var name);
-        return new VerifiedIdentity(issuer!, token.Subject, email.Trim().ToLowerInvariant(), string.IsNullOrWhiteSpace(name) ? null : name.Trim());
+        return new VerifiedIdentity(token.Issuer, token.Subject, email.Trim().ToLowerInvariant(), string.IsNullOrWhiteSpace(name) ? null : name.Trim());
     }
 
     /// <summary>
     /// The cached discovery document and keys, fetched when there are none or they are older than 12 hours. With
     /// <paramref name="refetch"/>, fetched again now unless that was done in the last 5 minutes, so a stream of bad
     /// signatures cannot make the server hammer the issuer. A failed fetch keeps the cached copy when there is one, and
-    /// is not tried again for 5 minutes, so sign-ins do not queue behind an issuer that is down.
+    /// is not tried again for 30 seconds: until then, with nothing cached, a sign-in is refused at once instead of
+    /// waiting in line behind another fetch to an issuer that is down.
     /// </summary>
     private async Task<OpenIdConnectConfiguration> Configuration(bool refetch, CancellationToken cancellation)
     {
@@ -116,20 +119,32 @@ public sealed class OidcVerifier : IDisposable
             {
                 return cached!;
             }
+            if (cached is null && lastFailure is not null && now < nextFetch)
+            {
+                throw new OidcUnavailableException("The OIDC issuer's discovery document or keys could not be read.", lastFailure);
+            }
 
             try
             {
-                cached = await OpenIdConnectConfigurationRetriever.GetAsync(discovery!, retriever, cancellation);
+                var fetched = await OpenIdConnectConfigurationRetriever.GetAsync(discovery!, retriever, cancellation);
+                // OIDC Discovery: the document must name the issuer it was read from, the one every token's iss names.
+                if (!string.Equals(fetched.Issuer?.TrimEnd('/'), issuer!.TrimEnd('/'), StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException($"The discovery document names the issuer \"{fetched.Issuer}\", not \"{issuer}\".");
+                }
+                cached = fetched;
+                lastFailure = null;
                 nextFetch = now + KeepFor;
             }
             // A timeout is a TaskCanceledException too: only the caller's own cancellation goes up as it is.
             catch (Exception exception) when (!cancellation.IsCancellationRequested)
             {
+                lastFailure = exception;
+                nextFetch = now + WaitAfterAFailedFetch;
                 if (cached is null)
                 {
                     throw new OidcUnavailableException("The OIDC issuer's discovery document or keys could not be read.", exception);
                 }
-                nextFetch = now + RefetchAtMostEvery;
             }
             return cached;
         }
@@ -143,7 +158,8 @@ public sealed class OidcVerifier : IDisposable
     {
         return await handler.ValidateTokenAsync(idToken, new TokenValidationParameters
         {
-            ValidIssuer = issuer,
+            // The issuer exactly as the discovery document names it, so a trailing slash in the setting does not matter.
+            ValidIssuer = configuration.Issuer,
             ValidAudience = audience,
             IssuerSigningKeys = configuration.SigningKeys,
             ValidateIssuer = true,

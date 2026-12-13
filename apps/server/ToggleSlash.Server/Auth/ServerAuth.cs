@@ -101,7 +101,8 @@ public static class ServerAuth
         services.AddAuthentication(Scheme)
             .AddScheme<AuthenticationSchemeOptions, BearerAuthenticationHandler>(Scheme, null);
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, AdminUnsetResultHandler>();
-        services.TryAddSingleton<IDocumentRetriever>(new HttpDocumentRetriever { RequireHttps = true });
+        // Under the 30 s request timeout, so an issuer that hangs is a 503 oidc_unavailable, not a 504.
+        services.TryAddSingleton<IDocumentRetriever>(new HttpDocumentRetriever(new HttpClient { Timeout = TimeSpan.FromSeconds(10) }) { RequireHttps = true });
         services.AddSingleton<OidcVerifier>();
         services.AddAuthorizationBuilder()
             .AddPolicy(AdminPolicy, policy => policy.RequireAssertion(context => MayUseAdminRoute(context.User, context.Resource as HttpContext)))

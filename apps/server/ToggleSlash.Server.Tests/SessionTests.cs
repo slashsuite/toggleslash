@@ -276,6 +276,52 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
+    public async Task With_the_issuer_down_from_the_start_a_second_sign_in_does_not_wait_for_it()
+    {
+        await SeedShop();
+        await server.AddUser(Ada);
+        await server.Grant(Ada, "shop", "viewer");
+        issuer.Down = true;
+
+        await ApiServer.ExpectError(HttpStatusCode.ServiceUnavailable, "oidc_unavailable", await server.SignInWith(issuer.Token(Ada)));
+        await ApiServer.ExpectError(HttpStatusCode.ServiceUnavailable, "oidc_unavailable", await server.SignInWith(issuer.Token(Ada)));
+        Assert.Equal(1, issuer.Fetches);
+    }
+
+    [Fact]
+    public async Task An_issuer_setting_with_a_trailing_slash_signs_in()
+    {
+        using var slash = ApiServer.With(builder =>
+        {
+            issuer.Configure(builder);
+            builder.UseSetting("TOGGLESLASH_OIDC_ISSUER", FakeIssuer.Issuer + "/");
+        });
+        await slash.SeedProject();
+        await slash.AddUser(Ada);
+        await slash.Grant(Ada, "shop", "viewer");
+
+        await ApiServer.Expect(HttpStatusCode.Created, await slash.SignInWith(issuer.Token(Ada)));
+    }
+
+    [Fact]
+    public async Task An_old_bearer_sent_with_a_sign_in_is_not_counted()
+    {
+        using var limited = ApiServer.With(builder =>
+        {
+            issuer.Configure(builder);
+            builder.UseSetting(RateLimitSettings.AuthFailuresSetting, "1");
+        });
+        await limited.SeedProject();
+        await limited.AddUser(Ada);
+        await limited.Grant(Ada, "shop", "viewer");
+
+        var signIn = await limited.Send(HttpMethod.Post, Accounts.Sessions, Bearer("tgl_session_old"), new { idToken = issuer.Token(Ada) });
+
+        await ApiServer.Expect(HttpStatusCode.Created, signIn);
+        await ApiServer.Expect(HttpStatusCode.Created, await limited.SignInWith(issuer.Token(Ada)));
+    }
+
+    [Fact]
     public async Task Setting_the_same_role_again_records_one_event_with_no_change()
     {
         await SeedShop();

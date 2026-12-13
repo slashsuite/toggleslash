@@ -29,7 +29,7 @@ public static class UserEndpoints
 {
     private const int MaxEmailLength = 254;
 
-    public sealed record AddUserRequest(string? Email, string? DisplayName);
+    public sealed record AddUserRequest(string? Email, string? DisplayName = null);
 
     public sealed record GrantRequest(string? Role);
 

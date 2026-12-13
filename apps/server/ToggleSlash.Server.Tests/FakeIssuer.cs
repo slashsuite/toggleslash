@@ -30,8 +30,13 @@ public sealed class FakeIssuer : IDisposable
         keyId = "fake-issuer-key-2";
     }
 
+    private int fetches;
+
     /// <summary>While set, every fetch times out, as from an issuer that is down.</summary>
     public bool Down { get; set; }
+
+    /// <summary>How many documents (discovery and JWKS) the server has asked for, the failed ones too.</summary>
+    public int Fetches => Volatile.Read(ref fetches);
 
     /// <summary>Turns OIDC on for a server and points it at this issuer.</summary>
     public void Configure(IWebHostBuilder builder)
@@ -89,6 +94,7 @@ public sealed class FakeIssuer : IDisposable
     {
         public Task<string> GetDocumentAsync(string address, CancellationToken cancel)
         {
+            Interlocked.Increment(ref issuer.fetches);
             if (issuer.Down)
             {
                 // What HttpClient throws when its timeout runs out.

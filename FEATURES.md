@@ -48,7 +48,9 @@ Checked against main at d43ad0c on 2026-12-01.
 - `api-runtime`: read an environment's ruleset tag, flag count and last change. How to reach it: `GET /api/v1/projects/{project}/environments/{env}/runtime`. Source: `apps/server/ToggleSlash.Server/Sdk/RuntimeEndpoint.cs`.
 - `api-ruleset-lookup`: read what the flags were under a ruleset hash the environment served. How to reach it: `GET /api/v1/projects/{project}/environments/{env}/rulesets/{hash}`. Source: `apps/server/ToggleSlash.Server/Sdk/RulesetLookupEndpoint.cs`.
 - `api-sdk-read`: a server key reads the ruleset with an `ETag` and follows a stream of updates; a client key follows a change signal that carries no flag data; either key evaluates flags for a context, a client key only for flags visible to client keys and, with secure mode on, only for a signed context. How to reach it: `GET /sdk/v1/ruleset`, `GET /sdk/v1/stream`, `GET /sdk/v1/changes`, `POST /sdk/v1/evaluate`. Source: `apps/server/ToggleSlash.Server/Sdk/SdkEndpoints.cs`.
-- `api-auth`: the admin API takes the admin token or a scoped token as a bearer token, and the SDK routes take a hashed SDK key. How to reach it: `Authorization: Bearer <token>`. Source: `apps/server/ToggleSlash.Server/Auth/BearerAuthenticationHandler.cs` `apps/server/ToggleSlash.Server/Auth/ServerAuth.cs`.
+- `api-sessions`: with an OIDC issuer and audience set, a person the admin added signs in with an ID token from that issuer and gets a session token for 12 hours, and signs out. How to reach it: `POST /api/v1/sessions`, `DELETE /api/v1/sessions/current`. Source: `apps/server/ToggleSlash.Server/Auth/SessionEndpoints.cs` `apps/server/ToggleSlash.Server/Auth/Oidc.cs`.
+- `api-users`: with the admin token, add, list and remove users, and give each one role per project (viewer, editor or admin) or take it away. How to reach it: `POST /api/v1/users`, `GET /api/v1/users`, `DELETE /api/v1/users/{email}`, `PUT /api/v1/users/{email}/grants/{project}`, `DELETE /api/v1/users/{email}/grants/{project}`. Source: `apps/server/ToggleSlash.Server/Auth/UserEndpoints.cs`.
+- `api-auth`: the admin API takes the admin token, a scoped token or a user's session as a bearer token, and the SDK routes take a hashed SDK key. How to reach it: `Authorization: Bearer <token>`. Source: `apps/server/ToggleSlash.Server/Auth/BearerAuthenticationHandler.cs` `apps/server/ToggleSlash.Server/Auth/ServerAuth.cs`.
 - `rate-limits`: the server limits requests per key in memory, locks out an IP address after repeated failed credentials, caps the open client-key change streams per key and per IP address, sets security headers on every answer, caps a request body at 1 MiB and times requests out after 30 seconds, except `GET /sdk/v1/stream` and `GET /sdk/v1/changes`. How to reach it: every route. Source: `apps/server/ToggleSlash.Server/Limits/RateLimiting.cs` `apps/server/ToggleSlash.Server/Limits/RequestLimiter.cs` `apps/server/ToggleSlash.Server/Hardening/SecurityHeaders.cs` `apps/server/ToggleSlash.Server/Hardening/RequestLimits.cs`.
 
 ## Libraries and SDKs
@@ -72,7 +74,7 @@ Checked against main at d43ad0c on 2026-12-01.
 - `local-stack`: start the server, a seeded shop, the dashboard and the example app on one machine, on loopback, with secrets made per run. How to reach it: `bun run stack`. Source: `packages/e2e/src/stack-cli.ts` `packages/e2e/src/stack.ts` `packages/e2e/src/seed.ts`.
 
 ## Planned
-- `user-accounts-and-roles`: users, roles and project scoping, so a team does not share one admin token.
+- `user-accounts-in-dashboard-and-cli`: signing in to the dashboard and managing users from the CLI with the server's users and roles.
 - `approvals`: approvals and required comments before a change goes live.
 - `scheduled-changes`: flag and segment changes scheduled for a later time.
 - `progressive-rollouts`: rollouts that raise the percentage in automatic steps.

@@ -39,6 +39,12 @@ public sealed class BearerAuthenticationHandler(
             return AuthenticateResult.NoResult();
         }
 
+        // Sign-in takes no bearer: an old one a client still sends is not checked and does not count as a failure.
+        if (Context.GetEndpoint()?.Metadata.GetMetadata<SignInRoute>() is not null)
+        {
+            return AuthenticateResult.NoResult();
+        }
+
         // Answered 503 whatever was sent (see ServerAuth), so nothing is checked and nothing counts as a failure.
         if (ServerAuth.AdminIsOffFor(configuration, Context))
         {

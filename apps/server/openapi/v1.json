@@ -3878,8 +3878,7 @@
     "schemas": {
       "AddUserRequest": {
         "required": [
-          "email",
-          "displayName"
+          "email"
         ],
         "type": "object",
         "properties": {
