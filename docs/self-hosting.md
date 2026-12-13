@@ -137,6 +137,10 @@ To restore a cold backup directory, mount the directory instead and copy all of 
 There is no restore command and no backup or restore route in the API: a restore is always this cold copy
 into a stopped server, and a full copy of the data is reachable only from a shell on the host.
 
+`docker compose start server` returns before the server answers, so a request in the first second can get
+`Connection reset by peer`. Retry `curl -fsS http://127.0.0.1:8080/health` until it answers, or wait until
+`docker compose ps server` shows `healthy`, before you check the restored flags.
+
 ## Upgrade
 
 Migrations apply when the server starts. All pending migrations run in a single transaction, so a
