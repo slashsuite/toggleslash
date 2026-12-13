@@ -24,7 +24,7 @@ async function signInAs(page: Page, role: "viewer" | "editor", path: string) {
 
 test("a viewer reads a flag's details and targeting as text, with nothing to change", async ({
   page,
-}, testInfo) => {
+}) => {
   await signInAs(page, "viewer", "/flags/checkout-v2?project=shop&env=production");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: "Details" })).toBeVisible();
@@ -32,25 +32,14 @@ test("a viewer reads a flag's details and targeting as text, with nothing to cha
   await expect(main.getByRole("textbox")).toHaveCount(0);
   await expect(main.getByRole("checkbox")).toHaveCount(0);
   await expect(main.getByRole("button", { name: /^Save/ })).toHaveCount(0);
-  await testInfo.attach("viewer-flag-detail", {
-    body: await page.screenshot({
-      fullPage: true,
-      path: testInfo.outputPath("viewer-flag-detail.png"),
-    }),
-    contentType: "image/png",
-  });
 });
 
 test("an editor's keys page says who can see keys, and the nav has no keys entry", async ({
   page,
-}, testInfo) => {
+}) => {
   await signInAs(page, "editor", "/keys?project=shop&env=production");
   await expect(page.getByText("Only a project admin can see and manage SDK keys.")).toBeVisible();
   await expect(page.getByRole("table")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "New key" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "SDK keys" })).toHaveCount(0);
-  await testInfo.attach("editor-keys", {
-    body: await page.screenshot({ fullPage: true, path: testInfo.outputPath("editor-keys.png") }),
-    contentType: "image/png",
-  });
 });

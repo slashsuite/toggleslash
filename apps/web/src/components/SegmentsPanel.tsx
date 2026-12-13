@@ -143,6 +143,24 @@ interface Props {
   onChanged: () => Promise<void>;
 }
 
+/** The note for a person who may not change segments, and the last failure. */
+function Notes({ editable, problem }: { editable: boolean; problem: string | null }) {
+  return (
+    <>
+      {!editable && (
+        <Text tone="muted">
+          Only an editor or a project admin can create, change or delete a segment.
+        </Text>
+      )}
+      {problem !== null && (
+        <Callout tone="danger" title="That did not work">
+          {problem}
+        </Callout>
+      )}
+    </>
+  );
+}
+
 /** The environment's segments: create, edit and delete. */
 export function SegmentsPanel({ project, environment, segments, onChanged }: Props) {
   const [creating, setCreating] = useState(false);
@@ -180,16 +198,7 @@ export function SegmentsPanel({ project, environment, segments, onChanged }: Pro
           ) : undefined
         }
       />
-      {!editable && (
-        <Text tone="muted">
-          Only an editor or a project admin can create, change or delete a segment.
-        </Text>
-      )}
-      {problem !== null && (
-        <Callout tone="danger" title="That did not work">
-          {problem}
-        </Callout>
-      )}
+      <Notes editable={editable} problem={problem} />
       {segments.length === 0 ? (
         <NoSegments environment={environment} onCreate={editable ? create : null} />
       ) : (

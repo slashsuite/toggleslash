@@ -260,6 +260,12 @@ function authorized(req: IncomingMessage): boolean {
     : req.headers.authorization === `Bearer ${E2E_ADMIN_TOKEN}`;
 }
 
+/** The signed-in user's own session: read it, or end it. */
+function currentSessionRoute(req: IncomingMessage, res: ServerResponse) {
+  if (req.method === "DELETE") return send(res, 204, undefined);
+  return send(res, 200, currentSession(db.data.projects.map((p) => p.key)));
+}
+
 async function serve(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", "http://fake");
   if (OIDC && (await onOidc(req, res, url))) return undefined;
@@ -271,12 +277,7 @@ async function serve(req: IncomingMessage, res: ServerResponse) {
   }
   if (url.pathname === "/health") return send(res, 200, { status: "ok" });
   if (!authorized(req)) return problem(res, 401, "unauthorized", "Missing or wrong token.");
-  if (OIDC && url.pathname === "/api/v1/sessions/current" && req.method === "DELETE") {
-    return send(res, 204, undefined);
-  }
-  if (OIDC && url.pathname === "/api/v1/sessions/current" && req.method === "GET") {
-    return send(res, 200, currentSession(db.data.projects.map((p) => p.key)));
-  }
+  if (OIDC && url.pathname === "/api/v1/sessions/current") return currentSessionRoute(req, res);
   return api(req, res, url.pathname.split("/").slice(3).map(decodeURIComponent), url.searchParams);
 }
 

@@ -210,6 +210,14 @@ function Results({ total, query, onCreate, flags, ...row }: ListProps) {
   return <FlagTable flags={flags} {...row} />;
 }
 
+function NewFlagButton({ hydrated, onClick }: { hydrated: boolean; onClick: () => void }) {
+  return (
+    <Button disabled={!hydrated} onClick={onClick}>
+      New flag
+    </Button>
+  );
+}
+
 export function FlagList({ project, environment, flags, archived, onView, onChanged }: Props) {
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
@@ -218,8 +226,18 @@ export function FlagList({ project, environment, flags, archived, onView, onChan
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
   const editable = canEdit(useRole(project.key));
-
+  const creatable = !archived && editable;
   const shown = flags.filter((flag) => matches(flag, query));
+  const list = {
+    project,
+    environment,
+    flags: shown,
+    total: flags.length,
+    query,
+    busy,
+    run,
+    editable,
+  };
 
   return (
     <Stack width="full">
@@ -227,11 +245,9 @@ export function FlagList({ project, environment, flags, archived, onView, onChan
         title="Flags"
         description={`${project.name} · ${environment.name}`}
         actions={
-          archived || !editable ? undefined : (
-            <Button disabled={!hydrated} onClick={() => setCreating(true)}>
-              New flag
-            </Button>
-          )
+          creatable ? (
+            <NewFlagButton hydrated={hydrated} onClick={() => setCreating(true)} />
+          ) : undefined
         }
       />
       {problem !== null && (
@@ -247,29 +263,9 @@ export function FlagList({ project, environment, flags, archived, onView, onChan
         summary={count(shown.length, flags.length)}
       />
       {archived ? (
-        <ArchivedFlags
-          project={project}
-          environment={environment}
-          flags={shown}
-          total={flags.length}
-          query={query}
-          busy={busy}
-          run={run}
-          editable={editable}
-        />
+        <ArchivedFlags {...list} />
       ) : (
-        <Results
-          project={project}
-          environment={environment}
-          flags={shown}
-          total={flags.length}
-          query={query}
-          busy={busy}
-          run={run}
-          onArchive={setArchiving}
-          editable={editable}
-          onCreate={() => setCreating(true)}
-        />
+        <Results {...list} onArchive={setArchiving} onCreate={() => setCreating(true)} />
       )}
       {creating && (
         <NewFlagDialog

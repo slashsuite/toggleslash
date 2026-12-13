@@ -76,10 +76,8 @@ function EnvironmentTable({
                   saving={saving === env.key}
                   onChange={(on) => onSecureMode(env, on)}
                 />
-              ) : env.secureMode ? (
-                "On"
               ) : (
-                "Off"
+                onOff(env.secureMode)
               )}
             </TableCell>
             <TableCell tone="muted">
@@ -166,6 +164,53 @@ function Dialogs({
   );
 }
 
+/** The empty state, with a create button for a person who may manage environments. */
+function NoEnvironments({
+  onCreate,
+  hydrated,
+}: {
+  onCreate: (() => void) | null;
+  hydrated: boolean;
+}) {
+  return (
+    <EmptyState
+      title="No environments yet"
+      {...(onCreate === null
+        ? {}
+        : {
+            actions: (
+              <Button disabled={!hydrated} onClick={onCreate}>
+                Create the first environment
+              </Button>
+            ),
+          })}
+    >
+      Flags are switched on and off per environment, so a project needs at least one.
+    </EmptyState>
+  );
+}
+
+const onOff = (on: boolean) => (on ? "On" : "Off");
+
+/** The note for a person who may not manage environments, and the last failure. */
+function Notes({ manage, problem }: { manage: boolean; problem: string | null }) {
+  return (
+    <>
+      {!manage && (
+        <Text tone="muted">
+          Only a project admin can create, rename or delete an environment, or change its signing
+          key and secure mode.
+        </Text>
+      )}
+      {problem !== null && (
+        <Callout tone="danger" title="That did not work">
+          {problem}
+        </Callout>
+      )}
+    </>
+  );
+}
+
 interface Props {
   loaded: ProjectReady;
   onChanged: () => Promise<void>;
@@ -219,32 +264,9 @@ export function EnvironmentsPanel({ loaded, onChanged }: Props) {
           ) : undefined
         }
       />
-      {!manage && (
-        <Text tone="muted">
-          Only a project admin can create, rename or delete an environment, or change its signing
-          key and secure mode.
-        </Text>
-      )}
-      {problem !== null && (
-        <Callout tone="danger" title="That did not work">
-          {problem}
-        </Callout>
-      )}
+      <Notes manage={manage} problem={problem} />
       {environments.length === 0 ? (
-        <EmptyState
-          title="No environments yet"
-          {...(manage
-            ? {
-                actions: (
-                  <Button disabled={!hydrated} onClick={create}>
-                    Create the first environment
-                  </Button>
-                ),
-              }
-            : {})}
-        >
-          Flags are switched on and off per environment, so a project needs at least one.
-        </EmptyState>
+        <NoEnvironments onCreate={manage ? create : null} hydrated={hydrated} />
       ) : (
         <EnvironmentTable
           projectName={project.name}

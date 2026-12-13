@@ -83,12 +83,38 @@ function adminOnOf(input: unknown): string[] | null {
     typeof data === "object" && data !== null ? Reflect.get(data, "adminOn") : null;
   return Array.isArray(adminOn) ? adminOn.filter((p) => typeof p === "string") : null;
 }
+/** Whether the keys loader may list the shop's keys: with no list, it may for every project. */
+function adminOnShop(input: unknown): boolean {
+  return (adminOnOf(input) ?? ["shop"]).includes("shop");
+}
+
+/** What the keys loader answers: the shop's keys only when it was told the person administers the shop. */
+function keysFor(input: unknown) {
+  return Promise.resolve({
+    ...scope(),
+    keys: adminOnShop(input) ? [apiKey(1, "Backend")] : null,
+  });
+}
 
 const button = (name: string | RegExp) => screen.queryByRole("button", { name });
 const textbox = (name: string) => screen.queryByRole("textbox", { name });
 
 beforeEach(() => {
   vi.resetAllMocks();
+});
+
+test("a viewer reads a flag's details and targeting as text, with no field to change", async () => {
+  vi.mocked(loadFlagDetail).mockResolvedValue(checkoutDetail());
+  await render(
+    { route: FlagDetail, path: "/flags/$flag" },
+    { url: "/flags/checkout-v2?project=shop&env=production", role: "viewer" },
+  );
+  expect(screen.getByRole("heading", { name: "Details" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Targeting in Production" })).toBeTruthy();
+  expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+  expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  // The project and environment switchers are the page's only selects.
+  expect(within(screen.getByRole("main")).queryAllByRole("combobox")).toHaveLength(0);
 });
 
 describe.each(ROLES)("as a project %s", (role) => {
@@ -125,14 +151,6 @@ describe.each(ROLES)("as a project %s", (role) => {
     );
     expect(textbox("Name") !== null).toBe(edits);
     expect(button("Save targeting") !== null).toBe(edits);
-    if (!edits) {
-      expect(screen.getByRole("heading", { name: "Details" })).toBeTruthy();
-      expect(screen.getByRole("heading", { name: "Targeting in Production" })).toBeTruthy();
-      expect(screen.queryAllByRole("textbox")).toHaveLength(0);
-      expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-      // The project and environment switchers are the page's only selects.
-      expect(within(screen.getByRole("main")).queryAllByRole("combobox")).toHaveLength(0);
-    }
   });
 
   test("segments can be made, changed and deleted only by a role that may write", async () => {
@@ -171,19 +189,13 @@ describe.each(ROLES)("as a project %s", (role) => {
   });
 
   test("the keys page lists and manages keys only for a project admin, and asks for none otherwise", async () => {
-    vi.mocked(loadKeys).mockImplementation((input) =>
-      Promise.resolve({
-        ...scope(),
-        keys: (adminOnOf(input) ?? ["shop"]).includes("shop") ? [apiKey(1, "Backend")] : null,
-      }),
-    );
+    vi.mocked(loadKeys).mockImplementation(keysFor);
     await render(
       { route: Keys, path: "/keys" },
       { url: "/keys?project=shop&env=production", role },
     );
     expect(loadKeys).toHaveBeenCalledOnce();
-    const adminOn = adminOnOf(vi.mocked(loadKeys).mock.lastCall?.[0]);
-    expect((adminOn ?? ["shop"]).includes("shop")).toBe(admin);
+    expect(adminOnShop(vi.mocked(loadKeys).mock.lastCall?.[0])).toBe(admin);
     expect(screen.queryByRole("row", { name: /^Backend/ }) !== null).toBe(admin);
     expect(button("New key") !== null).toBe(admin);
     expect(button("Revoke Backend") !== null).toBe(admin);
