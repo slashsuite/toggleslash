@@ -64,8 +64,11 @@ or environments; that is the API's check to make, and the targeting routes make 
   the user the root token added by the verified email, lowercase, and binds the issuer and subject to that row. A token that
   fails a check is 401 `invalid_token` and counts as an auth failure; an unknown email or a user with no grant is 403
   `no_access`, does not count and makes no row. The answer holds a session token (`tgl_session_<64 hex>`, returned once,
-  stored as a hash and a prefix like an SDK key) that expires 12 hours after sign-in. `DELETE /api/v1/sessions/current`
-  revokes the caller's session. A revoked or expired session is the same 401 as an unknown one. With either setting unset
+  stored as a hash and a prefix like an SDK key) that expires 12 hours after sign-in. `GET /api/v1/sessions/current`
+  answers the caller's session, `{ email, displayName, grants: [{ project, role }], expiresAt }`, with the grants read on
+  that request (an empty list once none are left); `DELETE /api/v1/sessions/current` revokes it. Both are open to any
+  session (`SessionRoute`); the root token reaches them and gets 404 `not_found`, and a scoped token or an SDK key is 403.
+   A revoked or expired session is the same 401 as an unknown one. With either setting unset
   the sign-in route is 404 `oidc_off`, every session token is 401 (turning sign-in off ends the sessions it made), and
   nothing else changes; the server holds no OIDC secret.
 - **Users and grants** are managed by the root token only (`RootOnlyRoute`): `POST`, `GET /api/v1/users` (the list
@@ -189,7 +192,7 @@ Under `/api/v1`, every route behind the `admin` policy, so for the root token an
 | `POST .../flags/{flag}/environments/{env}/toggle` | set `on` and nothing else |
 | `POST`, `GET /projects/{project}/environments/{env}/segments`; `GET`, `PUT`, `DELETE .../segments/{segment}` | segment CRUD |
 | `POST`, `GET /projects/{project}/tokens`; `DELETE .../tokens/{id}` | scoped API tokens, root token only ([Auth](#auth)) |
-| `POST /sessions`; `DELETE /sessions/current` | sign in with an OIDC ID token, sign out ([Auth](#auth)) |
+| `POST /sessions`; `GET`, `DELETE /sessions/current` | sign in with an OIDC ID token, read your own session and its grants, sign out ([Auth](#auth)) |
 | `POST`, `GET /users`; `DELETE /users/{email}`; `PUT`, `DELETE /users/{email}/grants/{project}` | users and their project roles, root token only ([Auth](#auth)) |
 | `GET /projects/{project}/environments/{env}/runtime` | what the server serves for the environment: the ruleset's `etag` (the one `GET /sdk/v1/ruleset` gives a server key), `flagCount`, `generatedAt` and `lastChange` (below); nothing about what an SDK has loaded |
 | `GET /projects/{project}/environments/{env}/rulesets/{hash}` | what the flags were under a ruleset hash the environment served: `etag`, `firstServedAt`, the flags and segments, no salt; `?flag=<key>` narrows it (below) |

@@ -58,7 +58,7 @@ kind matches `[A-Za-z0-9._-]+` and is not `kind` or `multi`. Any other context i
 All of these take the admin token; a scoped token or a user's session reaches some of them ([what each may reach](architecture.md#auth)). They cover projects, environments, flags (including archive and
 restore, per-environment targeting and toggling, history and usage), SDK keys, segments and the project's
 audit trail. The `toggleslash` CLI ([`packages/cli/README.md`](../packages/cli/README.md)) calls the routes
-for projects, environments, flags and SDK keys; the dashboard (`apps/web`) calls them for the flag list and
+for projects, environments, flags, SDK keys, scoped tokens and users; the dashboard (`apps/web`) calls them for the flag list and
 detail page, environments, keys, segments and the audit trail. The OpenAPI document lists every route.
 
 A flag's targets, attribute clauses and rollouts take an optional `contextKind`, and a segment rule an optional

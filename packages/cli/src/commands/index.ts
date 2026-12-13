@@ -9,6 +9,7 @@ import { RUNTIME } from "./runtime.ts";
 import { SEGMENTS } from "./segments.ts";
 import { TARGETING } from "./targeting.ts";
 import { TOKENS } from "./tokens.ts";
+import { USERS } from "./users.ts";
 
 export const COMMANDS: readonly Command[] = [
   ...CONFIG,
@@ -18,6 +19,7 @@ export const COMMANDS: readonly Command[] = [
   ...SEGMENTS,
   ...KEYS,
   ...TOKENS,
+  ...USERS,
   ...DIAGNOSE,
   ...RUNTIME,
   ...RULESETS,

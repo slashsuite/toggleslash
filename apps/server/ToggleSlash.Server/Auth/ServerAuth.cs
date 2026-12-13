@@ -118,7 +118,7 @@ public static class ServerAuth
     /// <summary>
     /// The one place that says what may use an admin route. The root token may use all of them, and anyone may use the
     /// <see cref="SignInRoute"/>. A <see cref="RootOnlyRoute"/> is closed to everyone else. A user may use the
-    /// <see cref="SignOutRoute"/>. Otherwise a scoped token or a user needs the route's <c>{project}</c>, and a route
+    /// <see cref="SessionRoute"/>s, which read or end its own session. Otherwise a scoped token or a user needs the route's <c>{project}</c>, and a route
     /// with no <c>{project}</c> is closed to it unless it is marked <see cref="OwnProjectListRoute"/>. On its project:
     /// a write token and a user's admin role may use every route; an editor every route but a
     /// <see cref="ProjectAdminRoute"/>; a read token a GET, a HEAD or a <see cref="ReadOnlyRoute"/>; a viewer the same
@@ -145,7 +145,7 @@ public static class ServerAuth
         {
             return false;
         }
-        if (principal == UserPrincipal && metadata.GetMetadata<SignOutRoute>() is not null)
+        if (principal == UserPrincipal && metadata.GetMetadata<SessionRoute>() is not null)
         {
             return true;
         }
@@ -206,5 +206,5 @@ public sealed class ProjectAdminRoute;
 /// <summary>Endpoint metadata: the sign-in route, which takes no bearer and is open to anyone while the admin API is on.</summary>
 public sealed class SignInRoute;
 
-/// <summary>Endpoint metadata: the sign-out route, open to every signed-in user whatever its role.</summary>
-public sealed class SignOutRoute;
+/// <summary>Endpoint metadata: a route on the caller's own session (read it, end it), open to every signed-in user whatever its role.</summary>
+public sealed class SessionRoute;

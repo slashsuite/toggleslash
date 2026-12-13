@@ -55,6 +55,7 @@ public sealed class AdminTokenTests : IDisposable
         ["POST /api/v1/projects/{project}/tokens"] = new(false, false, false, false, false),
         ["DELETE /api/v1/projects/{project}/tokens/{id:long}"] = new(false, false, false, false, false),
         ["POST /api/v1/sessions"] = new(true, true, true, true, true),
+        ["GET /api/v1/sessions/current"] = new(false, false, true, true, true),
         ["DELETE /api/v1/sessions/current"] = new(false, false, true, true, true),
         ["GET /api/v1/users"] = new(false, false, false, false, false),
         ["POST /api/v1/users"] = new(false, false, false, false, false),
@@ -165,9 +166,9 @@ public sealed class AdminTokenTests : IDisposable
         await ExpectAuthorization(route, access.Viewer, await server.SignedIn(issuer, "viewer@example.test", "shop", "viewer"));
         await ExpectAuthorization(route, access.Editor, await server.SignedIn(issuer, "editor@example.test", "shop", "editor"));
         await ExpectAuthorization(route, access.Admin, await server.SignedIn(issuer, "admin@example.test", "shop", "admin"));
-        // An admin of another project is the same as no grant here; signing out is its own session, not the project's.
+        // An admin of another project is the same as no grant here; reading or ending its session is its own, not the project's.
         var elsewhere = await server.SignedIn(issuer, "elsewhere@example.test", "other", "admin");
-        await ExpectAuthorization(route, AnyProject.Contains(route) || route == "DELETE /api/v1/sessions/current", elsewhere);
+        await ExpectAuthorization(route, AnyProject.Contains(route) || route is "GET /api/v1/sessions/current" or "DELETE /api/v1/sessions/current", elsewhere);
     }
 
     [Fact]

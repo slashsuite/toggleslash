@@ -8,6 +8,7 @@ import { runtimeCases } from "./runtime-cases.ts";
 import { segmentCases } from "./segment-cases.ts";
 import { targetingCases } from "./targeting-cases.ts";
 import { tokenCases } from "./token-cases.ts";
+import { userCases } from "./user-cases.ts";
 import { apiError, fakeServer } from "./fake-server.ts";
 import { CONNECTED, TOKEN, URL_BASE, cli } from "./harness.ts";
 
@@ -18,6 +19,7 @@ const cases = [
   ...targetingCases,
   ...segmentCases,
   ...tokenCases,
+  ...userCases,
   ...runtimeCases,
   ...rulesetCases,
 ];

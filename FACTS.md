@@ -1,6 +1,6 @@
 # ToggleSlash facts
 
-Checked against main at 7951bee on 2026-12-13.
+Checked against main at 5377ffe on 2026-12-13.
 
 ## What it is
 ToggleSlash is a feature flag service you run yourself: it decides which users see which version of a feature, and you change those decisions from a command line or a web dashboard while the application runs. It is early (alpha), and its npm packages are at version 0.2.0.
@@ -25,7 +25,8 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `sdk-keys`: server and client SDK keys are made per environment and stored only as a hash and a prefix.
 - `scoped-tokens`: API tokens can be limited to one project and to read or write, and always expire.
 - `server-sign-in`: the server can sign people in with an OIDC provider you configure, to a session of 12 hours; only a person the admin added by email, with a role on a project, gets one.
-- `project-roles`: each signed-in user has one role per project (viewer, editor or admin), set through the admin API; managing SDK keys and environments needs admin. The CLI and the dashboard do not use users or roles yet.
+- `project-roles`: each signed-in user has one role per project (viewer, editor or admin), set through the admin API; managing SDK keys and environments needs admin. The dashboard does not use users or roles yet.
+- `cli-users`: the CLI adds, lists and removes users and grants or removes their project roles (`toggleslash users`), with the root admin token.
 - `secure-mode`: in an environment with secure mode on, a browser can evaluate flags only for a context the application's own server signed.
 - `client-visibility`: a client key (used in browsers) sees only flags marked visible to client keys; a new flag is hidden until marked.
 - `live-updates`: SDKs get changes through a stream from the server, with polling when the stream is down; the stream works within one server process.
@@ -43,7 +44,7 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `example-app`: an example shop checkout uses the server and browser SDKs, and `bun run stack` starts it with the server, seeded flags and the dashboard on one machine.
 
 ## Planned
-- `user-accounts-in-dashboard-and-cli`: signing in to the dashboard and managing users from the CLI with the server's users and roles.
+- `user-accounts-in-dashboard`: signing in to the dashboard with the server's users and roles.
 - `approvals`: approvals and required comments before a change goes live.
 - `scheduled-changes`: flag and segment changes scheduled for a later time.
 - `progressive-rollouts`: rollouts that raise the percentage in automatic steps.

@@ -237,6 +237,7 @@ public sealed class SessionTests : IDisposable
             var response = await server.Send(HttpMethod.Get, Shop, Bearer(dead));
             await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "unauthorized", response);
             Assert.Equal(same, await response.Content.ReadAsStringAsync());
+            await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "unauthorized", await server.Send(HttpMethod.Get, Current, Bearer(dead)));
         }
     }
 
@@ -348,6 +349,60 @@ public sealed class SessionTests : IDisposable
             await server.Send(HttpMethod.Post, $"{Shop}/flags/checkout/environments/prod/toggle", Bearer(session), new { on = true }));
 
         Assert.Equal($"user:{Ada}", server.AuditRows()[^1].Actor);
+    }
+
+    private const string Current = "/api/v1/sessions/current";
+
+    [Fact]
+    public async Task The_current_session_answers_its_user_grants_and_expiry()
+    {
+        await SeedShop();
+        await server.SeedProject("other");
+        await ApiServer.Expect(HttpStatusCode.Created, await server.Post(Users, new { email = Ada, displayName = "Ada Lovelace" }));
+        await server.Grant(Ada, "shop", "editor");
+        var signedIn = await server.SignInWith(issuer.Token(Ada));
+        await ApiServer.Expect(HttpStatusCode.Created, signedIn);
+        var body = await ApiServer.Json(signedIn);
+        var session = body.GetProperty("token").GetString()!;
+
+        var response = await server.Send(HttpMethod.Get, Current, Bearer(session));
+        await ApiServer.Expect(HttpStatusCode.OK, response);
+        var current = await ApiServer.Json(response);
+        Assert.Equal(Ada, current.GetProperty("email").GetString());
+        Assert.Equal("Ada Lovelace", current.GetProperty("displayName").GetString());
+        Assert.Equal("[{\"project\":\"shop\",\"role\":\"editor\"}]", current.GetProperty("grants").GetRawText());
+        Assert.Equal(body.GetProperty("expiresAt").GetDateTime(), current.GetProperty("expiresAt").GetDateTime());
+
+        // The grants are read on each call, so a change shows on the next one with the same session.
+        await server.Grant(Ada, "other", "viewer");
+        await server.Grant(Ada, "shop", "admin");
+        var changed = await ApiServer.Json(await server.Send(HttpMethod.Get, Current, Bearer(session)));
+        Assert.Equal(
+            "[{\"project\":\"other\",\"role\":\"viewer\"},{\"project\":\"shop\",\"role\":\"admin\"}]",
+            changed.GetProperty("grants").GetRawText());
+
+        await ApiServer.Expect(HttpStatusCode.NoContent, await server.Delete($"{Users}/{Ada}/grants/shop"));
+        await ApiServer.Expect(HttpStatusCode.NoContent, await server.Delete($"{Users}/{Ada}/grants/other"));
+        var none = await server.Send(HttpMethod.Get, Current, Bearer(session));
+        await ApiServer.Expect(HttpStatusCode.OK, none);
+        Assert.Equal("[]", (await ApiServer.Json(none)).GetProperty("grants").GetRawText());
+    }
+
+    [Fact]
+    public async Task The_current_session_is_404_for_the_root_token_and_403_for_a_scoped_token_or_an_sdk_key()
+    {
+        await SeedShop();
+        await ApiServer.ExpectError(HttpStatusCode.NotFound, "not_found", await server.Get(Current));
+
+        var token = await server.Post($"{Shop}/tokens", new { name = "ci", permission = "write", expiresInDays = 30 });
+        await ApiServer.Expect(HttpStatusCode.Created, token);
+        var scoped = (await ApiServer.Json(token)).GetProperty("token").GetString()!;
+        await ApiServer.ExpectError(HttpStatusCode.Forbidden, "forbidden", await server.Send(HttpMethod.Get, Current, Bearer(scoped)));
+
+        var key = await server.Post($"{Shop}/environments/prod/keys", new { kind = "server", name = "sdk" });
+        await ApiServer.Expect(HttpStatusCode.Created, key);
+        var sdk = (await ApiServer.Json(key)).GetProperty("key").GetString()!;
+        await ApiServer.ExpectError(HttpStatusCode.Forbidden, "forbidden", await server.Send(HttpMethod.Get, Current, Bearer(sdk)));
     }
 
     [Fact]
