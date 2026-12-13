@@ -143,13 +143,13 @@ public static class SessionEndpoints
         }
         var session = await database.UserSessions.AsNoTracking()
             .Where(s => s.Id == id)
-            .Join(database.Users, s => s.UserId, u => u.Id, (s, u) => new { u.Id, u.Email, u.DisplayName, s.ExpiresAt })
+            .Join(database.Users, s => s.UserId, u => u.Id, (s, u) => new { UserId = u.Id, u.Email, u.DisplayName, s.ExpiresAt })
             .SingleOrDefaultAsync(cancellation);
         if (session is null)
         {
             return ApiError.Result(StatusCodes.Status404NotFound, "not_found", "This credential is not a session.");
         }
-        var grants = await GrantsOf(database, session.Id, cancellation);
+        var grants = await GrantsOf(database, session.UserId, cancellation);
         return Results.Json(new SessionStatus(session.Email, session.DisplayName, grants, session.ExpiresAt));
     }
 

@@ -237,6 +237,7 @@ public sealed class SessionTests : IDisposable
             var response = await server.Send(HttpMethod.Get, Shop, Bearer(dead));
             await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "unauthorized", response);
             Assert.Equal(same, await response.Content.ReadAsStringAsync());
+            await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "unauthorized", await server.Send(HttpMethod.Get, Current, Bearer(dead)));
         }
     }
 
@@ -402,26 +403,6 @@ public sealed class SessionTests : IDisposable
         await ApiServer.Expect(HttpStatusCode.Created, key);
         var sdk = (await ApiServer.Json(key)).GetProperty("key").GetString()!;
         await ApiServer.ExpectError(HttpStatusCode.Forbidden, "forbidden", await server.Send(HttpMethod.Get, Current, Bearer(sdk)));
-    }
-
-    [Fact]
-    public async Task The_current_session_is_401_once_signed_out_or_expired()
-    {
-        await SeedShop();
-        var signedOut = await server.SignedIn(issuer, Ada, "shop", "viewer");
-        await ApiServer.Expect(HttpStatusCode.NoContent, await server.Send(HttpMethod.Delete, Current, Bearer(signedOut)));
-        var expired = await server.SignedIn(issuer, "bob@example.test", "shop", "viewer");
-        using (var connection = server.OpenDatabase())
-        using (var command = connection.CreateCommand())
-        {
-            command.CommandText = "UPDATE user_sessions SET expires_at = '2020-01-01 00:00:00' WHERE revoked_at IS NULL";
-            Assert.Equal(1, command.ExecuteNonQuery());
-        }
-
-        foreach (var dead in new[] { signedOut, expired })
-        {
-            await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "unauthorized", await server.Send(HttpMethod.Get, Current, Bearer(dead)));
-        }
     }
 
     [Fact]
