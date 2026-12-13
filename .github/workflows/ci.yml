@@ -281,6 +281,7 @@ jobs:
         # The doc's commands word for word. The one change is the `backup=` line of the verify and restore blocks,
         # which the doc writes with an example name; here it names the file or directory the run made.
         run: |
+          set -o pipefail
           api=http://127.0.0.1:8080/api/v1
           auth="Authorization: Bearer $TOGGLESLASH_ADMIN_TOKEN"
           json='Content-Type: application/json'
