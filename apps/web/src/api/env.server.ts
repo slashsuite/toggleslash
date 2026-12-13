@@ -1,23 +1,73 @@
 import { env } from "cloudflare:workers";
-import type { AuthSecrets } from "./auth.server.ts";
+import type { AuthSecrets, Session } from "./auth.server.ts";
 import { createAdminApi, readConnection, type AdminApi } from "./client.server.ts";
+import type { Failure } from "./types.ts";
 
-/** The sign-in secrets, for `auth.server.ts`. The only place they are read. */
+const text = (name: string): string | undefined => {
+  const value: unknown = Reflect.get(env, name);
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+};
+
+/** The `fetch` the sign-in flow and the admin API use. A test replaces it, so nothing opens a socket. */
+export const seams: { fetch: (input: string, init: RequestInit) => Promise<Response> } = {
+  fetch: (input, init) => fetch(input, init),
+};
+
+/** The Access service token, when both halves are set. */
+function access(): { clientId: string; clientSecret: string } | undefined {
+  const clientId = text("TOGGLESLASH_ACCESS_CLIENT_ID");
+  const clientSecret = text("TOGGLESLASH_ACCESS_CLIENT_SECRET");
+  return clientId !== undefined && clientSecret !== undefined
+    ? { clientId, clientSecret }
+    : undefined;
+}
+
+/**
+ * The sign-in secrets, for `auth.server.ts`. The only place they are read. OIDC mode is on when both the
+ * issuer and the client id are set; then the operator password is not read at all.
+ */
 export function authSecrets(): AuthSecrets {
+  const issuer = text("TOGGLESLASH_OIDC_ISSUER");
+  const clientId = text("TOGGLESLASH_OIDC_CLIENT_ID");
+  if (issuer !== undefined && clientId !== undefined) {
+    return {
+      password: undefined,
+      sessionSecret: env.TOGGLESLASH_SESSION_SECRET,
+      oidc: {
+        issuer,
+        clientId,
+        clientSecret: text("TOGGLESLASH_OIDC_CLIENT_SECRET"),
+        apiUrl: text("TOGGLESLASH_API_URL"),
+        access: access(),
+        fetch: seams.fetch,
+      },
+    };
+  }
   return {
     password: env.TOGGLESLASH_OPERATOR_PASSWORD,
     sessionSecret: env.TOGGLESLASH_SESSION_SECRET,
   };
 }
 
-/** The admin API client for this request, or why there is none. The only place the token and the Access service token are read. */
-export function adminApi(): { ok: true; api: AdminApi } | { ok: false; message: string } {
+/**
+ * The admin API client for this request, or why there is none. The only place the token and the Access
+ * service token are read. With a user's session (OIDC mode) every call carries that session's token, and the
+ * admin token is never read, even when it is set.
+ */
+export function adminApi(
+  session?: Session,
+): { ok: true; api: AdminApi } | { ok: false; failure: Failure } {
+  const oidc = session?.mode === "oidc";
   const read = readConnection({
     url: Reflect.get(env, "TOGGLESLASH_API_URL"),
-    token: Reflect.get(env, "TOGGLESLASH_ADMIN_TOKEN"),
+    token: oidc ? session.token : Reflect.get(env, "TOGGLESLASH_ADMIN_TOKEN"),
     accessClientId: Reflect.get(env, "TOGGLESLASH_ACCESS_CLIENT_ID"),
     accessClientSecret: Reflect.get(env, "TOGGLESLASH_ACCESS_CLIENT_SECRET"),
   });
-  if (!read.ok) return read;
-  return { ok: true, api: createAdminApi(read.connection, fetch) };
+  if (!read.ok) {
+    const failure: Failure = { kind: "unconfigured", message: read.message };
+    return { ok: false, failure: oidc ? { ...failure, signIn: "oidc" } : failure };
+  }
+  const connection = oidc ? { ...read.connection, session: true } : read.connection;
+  return { ok: true, api: createAdminApi(connection, seams.fetch) };
 }

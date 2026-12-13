@@ -1,30 +1,117 @@
-import { Button, Callout, CenteredLayout, Field, Input, Stack, Text } from "@hackcove/ui-react";
+import {
+  Button,
+  Callout,
+  CenteredLayout,
+  Field,
+  Input,
+  Stack,
+  Text,
+  TextLink,
+} from "@hackcove/ui-react";
 import { createFileRoute } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { getGlobalStartContext } from "@tanstack/react-start";
 import { safeReturnPath } from "#/api/return-path";
+
+/** Why an OIDC sign-in did not work, as `/auth/callback` and `/auth/start` report it. */
+const ERRORS = [
+  "issuer_unavailable",
+  "no_access",
+  "oidc_off",
+  "admin_token_unset",
+  "rate_limited",
+  "failed",
+] as const;
+type SignInError = (typeof ERRORS)[number];
 
 interface SignInSearch {
   returnTo: string;
   failed?: true | undefined;
+  error?: SignInError | undefined;
+  retry?: number | undefined;
+}
+
+const isSignInError = (value: unknown): value is SignInError =>
+  ERRORS.some((error) => error === value);
+
+/** The copy for each error. Nothing here comes from the issuer or the server: no token, code or secret. */
+function errorText(error: SignInError, retry: number | undefined): ReactNode {
+  switch (error) {
+    case "issuer_unavailable":
+      return "The issuer is unavailable, try again later.";
+    case "no_access":
+      return "Your account has no access to this dashboard. Ask an admin to add you.";
+    case "oidc_off":
+      return (
+        <>
+          Sign-in is off on the server. Set <code>TOGGLESLASH_OIDC_ISSUER</code> and{" "}
+          <code>TOGGLESLASH_OIDC_AUDIENCE</code> on the server.
+        </>
+      );
+    case "admin_token_unset":
+      return (
+        <>
+          The server has no admin token, so it signs nobody in. Set{" "}
+          <code>TOGGLESLASH_ADMIN_TOKEN</code> on the server.
+        </>
+      );
+    case "rate_limited":
+      return retry === undefined
+        ? "Too many failed sign-ins. Try again later."
+        : `Too many failed sign-ins. Try again in ${retry} seconds.`;
+    case "failed":
+      return "Signing in did not work. Try again.";
+  }
 }
 
 export const Route = createFileRoute("/sign-in")({
   validateSearch: (raw: Record<string, unknown>): SignInSearch => ({
     returnTo: safeReturnPath(raw["returnTo"]),
     failed: raw["failed"] === undefined ? undefined : true,
+    error: isSignInError(raw["error"]) ? raw["error"] : undefined,
+    retry:
+      typeof raw["retry"] === "number" && Number.isInteger(raw["retry"]) && raw["retry"] >= 0
+        ? raw["retry"]
+        : undefined,
   }),
   // Whole-page loads reach this page, with the Worker's answer. A client-side navigation has none and
   // shows the form, which is no weaker: the POST is what checks, and it lands back here on a full load.
   loader: () => {
     const ctx = getGlobalStartContext();
-    return { problems: ctx?.configProblems ?? [], insecure: ctx?.insecureOrigin ?? false };
+    return {
+      problems: ctx?.configProblems ?? [],
+      insecure: ctx?.insecureOrigin ?? false,
+      signInWith: ctx?.signInWith,
+    };
   },
   component: SignIn,
 });
 
 function SignIn() {
-  const { problems, insecure } = Route.useLoaderData();
-  const { returnTo, failed } = Route.useSearch();
+  const { problems, insecure, signInWith } = Route.useLoaderData();
+  const { returnTo, failed, error, retry } = Route.useSearch();
+  if (signInWith !== undefined && problems.length > 0) {
+    return (
+      <CenteredLayout title="Sign-in is not configured">
+        <Callout tone="warn" title="Nobody can sign in yet">
+          <Stack gap="xs">
+            <Text>
+              Fix these Worker variables (in <code>apps/web/.dev.vars</code> when running locally):
+            </Text>
+            {problems.map((problem) => (
+              <Text key={problem.variable}>
+                <code>{problem.variable}</code>{" "}
+                {"requirement" in problem
+                  ? problem.requirement
+                  : `must be at least ${problem.minimumLength} characters`}
+                .
+              </Text>
+            ))}
+          </Stack>
+        </Callout>
+      </CenteredLayout>
+    );
+  }
   if (problems.length > 0) {
     return (
       <CenteredLayout title="Sign-in is not configured">
@@ -35,7 +122,8 @@ function SignIn() {
             </Text>
             {problems.map((problem) => (
               <Text key={problem.variable}>
-                <code>{problem.variable}</code>, at least {problem.minimumLength} characters.
+                <code>{problem.variable}</code>, at least{" "}
+                {"minimumLength" in problem ? problem.minimumLength : 32} characters.
               </Text>
             ))}
           </Stack>
@@ -58,6 +146,23 @@ function SignIn() {
             </Text>
           </Stack>
         </Callout>
+      </CenteredLayout>
+    );
+  }
+  if (signInWith !== undefined) {
+    return (
+      <CenteredLayout title="Sign in to ToggleSlash">
+        <Stack gap="sm">
+          {error !== undefined && (
+            <Callout tone="danger" title="That did not work">
+              <Text>{errorText(error, retry)}</Text>
+            </Callout>
+          )}
+          {/* A plain link: the Worker's /auth/start answers with the redirect to the issuer. */}
+          <TextLink href={`/auth/start?returnTo=${encodeURIComponent(returnTo)}`}>
+            Sign in with {signInWith}
+          </TextLink>
+        </Stack>
       </CenteredLayout>
     );
   }

@@ -9,7 +9,7 @@ import type { Config } from "../targeting/model.ts";
 import { wireOf, type Wire } from "../targeting/wire.ts";
 import type { FlagPatch } from "./client.server.ts";
 import { adminApi } from "./env.server.ts";
-import { failureOf, mutate, save } from "./result.server.ts";
+import { failureOf, mutate, save, sessionOf } from "./result.server.ts";
 
 function dashboardInput(data: unknown) {
   return { ...selection(data), archived: recordOf(data)["archived"] === true };
@@ -21,9 +21,9 @@ function dashboardInput(data: unknown) {
  */
 export const loadDashboard = createServerFn({ method: "GET" })
   .validator(dashboardInput)
-  .handler(async ({ data }): Promise<Loaded> => {
-    const made = adminApi();
-    if (!made.ok) return { ok: false, failure: { kind: "unconfigured", message: made.message } };
+  .handler(async ({ data, context }): Promise<Loaded> => {
+    const made = adminApi(sessionOf(context));
+    if (!made.ok) return { ok: false, failure: made.failure };
     try {
       const projects = await made.api.projects();
       const project = projects.find((p) => p.key === data.project) ?? projects[0] ?? null;
@@ -79,7 +79,7 @@ function toggleInput(data: unknown): ToggleInput {
 
 export const toggleFlag = createServerFn({ method: "POST" })
   .validator(toggleInput)
-  .handler(({ data }) => mutate((api) => api.toggle(data)));
+  .handler(({ data, context }) => mutate(context, (api) => api.toggle(data)));
 
 interface CreateInput {
   project: string;
@@ -104,7 +104,7 @@ function createInput(data: unknown): CreateInput {
 
 export const createFlag = createServerFn({ method: "POST" })
   .validator(createInput)
-  .handler(({ data }) => mutate((api) => api.createFlag(data.project, data.flag)));
+  .handler(({ data, context }) => mutate(context, (api) => api.createFlag(data.project, data.flag)));
 
 function archiveInput(data: unknown): { project: string; flag: string } {
   const d = recordOf(data);
@@ -113,16 +113,16 @@ function archiveInput(data: unknown): { project: string; flag: string } {
 
 export const archiveFlag = createServerFn({ method: "POST" })
   .validator(archiveInput)
-  .handler(({ data }) => mutate((api) => api.archiveFlag(data.project, data.flag)));
+  .handler(({ data, context }) => mutate(context, (api) => api.archiveFlag(data.project, data.flag)));
 
 export const restoreFlag = createServerFn({ method: "POST" })
   .validator(archiveInput)
-  .handler(({ data }) => mutate((api) => api.restoreFlag(data.project, data.flag)));
+  .handler(({ data, context }) => mutate(context, (api) => api.restoreFlag(data.project, data.flag)));
 
 /** Deletes an archived flag; the server refuses one that is not archived, or that another flag needs. */
 export const deleteFlag = createServerFn({ method: "POST" })
   .validator(archiveInput)
-  .handler(({ data }) => mutate((api) => api.deleteFlag(data.project, data.flag)));
+  .handler(({ data, context }) => mutate(context, (api) => api.deleteFlag(data.project, data.flag)));
 
 interface DetailInput {
   project: string;
@@ -145,9 +145,9 @@ function detailInput(data: unknown): DetailInput {
  */
 export const loadFlagDetail = createServerFn({ method: "GET" })
   .validator(detailInput)
-  .handler(async ({ data }): Promise<DetailLoaded> => {
-    const made = adminApi();
-    if (!made.ok) return { ok: false, failure: { kind: "unconfigured", message: made.message } };
+  .handler(async ({ data, context }): Promise<DetailLoaded> => {
+    const made = adminApi(sessionOf(context));
+    if (!made.ok) return { ok: false, failure: made.failure };
     const api = made.api;
     try {
       const projects = await api.projects();
@@ -205,8 +205,8 @@ function metaInput(data: unknown): MetaInput {
 
 export const saveFlagMeta = createServerFn({ method: "POST" })
   .validator(metaInput)
-  .handler(({ data }): Promise<SaveResult<FlagDetail>> =>
-    save((api) => api.updateFlag(data.project, data.flag, data.patch)),
+  .handler(({ data, context }): Promise<SaveResult<FlagDetail>> =>
+    save(context, (api) => api.updateFlag(data.project, data.flag, data.patch)),
   );
 
 interface ConfigInput {
@@ -234,6 +234,6 @@ function configInput(data: unknown): ConfigInput {
  */
 export const saveConfig = createServerFn({ method: "POST" })
   .validator(configInput)
-  .handler(({ data }): Promise<SaveResult<Config>> => {
-    return save((api) => api.putConfig(data, data.wire, data.version));
+  .handler(({ data, context }): Promise<SaveResult<Config>> => {
+    return save(context, (api) => api.putConfig(data, data.wire, data.version));
   });

@@ -1,19 +1,52 @@
 /**
  * What a server function answers when a call to the admin API goes wrong: a failure as plain data, never a
- * throw. Runs only in the Worker (the `.server.ts` name keeps it out of the client bundle).
+ * throw. Runs only in the Worker (the `.server.ts` name keeps it out of the client bundle). The one throw
+ * is {@link SessionEnded}, which `requireSession` turns into a trip to sign-in.
  */
-import { ApiFailure, type AdminApi } from "./client.server.ts";
+import type { Session } from "./auth.server.ts";
+import { ApiFailure, SessionEnded, type AdminApi } from "./client.server.ts";
 import { adminApi } from "./env.server.ts";
 import type { Failure, MutationResult, SaveResult } from "./types.ts";
 
+/**
+ * The session `requireSession` put in a handler's context. TanStack Start does not type the context of
+ * global middleware, so it is read back and checked here, once.
+ */
+export function sessionOf(context: unknown): Session | undefined {
+  const session: unknown =
+    typeof context === "object" && context !== null ? Reflect.get(context, "session") : undefined;
+  if (typeof session !== "object" || session === null) return undefined;
+  if (Reflect.get(session, "mode") === "password") return { mode: "password" };
+  const token: unknown = Reflect.get(session, "token");
+  const email: unknown = Reflect.get(session, "email");
+  return Reflect.get(session, "mode") === "oidc" && typeof token === "string" && typeof email === "string"
+    ? { mode: "oidc", token, email }
+    : undefined;
+}
+
+/** A handler's `context`, which carries the session. */
+export type SessionContext = unknown;
+
 export function failureOf(error: unknown): Failure {
+  if (error instanceof SessionEnded) throw error;
   if (error instanceof ApiFailure) return { kind: error.kind, message: error.message };
   return { kind: "error", message: "The dashboard hit an unexpected error." };
 }
 
-export async function mutate(run: (api: AdminApi) => Promise<void>): Promise<MutationResult> {
-  const made = adminApi();
-  if (!made.ok) return { ok: false, failure: { kind: "unconfigured", message: made.message } };
+/** Ends a user's session on the server (OIDC mode). Never throws: sign-out clears the cookie whatever this does. */
+export async function endSession(context: SessionContext): Promise<void> {
+  const session = sessionOf(context);
+  if (session?.mode !== "oidc") return;
+  const made = adminApi(session);
+  if (made.ok) await made.api.endSession().catch(() => undefined);
+}
+
+export async function mutate(
+  context: SessionContext,
+  run: (api: AdminApi) => Promise<void>,
+): Promise<MutationResult> {
+  const made = adminApi(sessionOf(context));
+  if (!made.ok) return { ok: false, failure: made.failure };
   try {
     await run(made.api);
     return { ok: true };
@@ -25,9 +58,12 @@ export async function mutate(run: (api: AdminApi) => Promise<void>): Promise<Mut
 }
 
 /** Runs a write and keeps what the server answered; a refusal carries the server's own message as `detail`. */
-export async function save<T>(run: (api: AdminApi) => Promise<T>): Promise<SaveResult<T>> {
-  const made = adminApi();
-  if (!made.ok) return { ok: false, failure: { kind: "unconfigured", message: made.message } };
+export async function save<T>(
+  context: SessionContext,
+  run: (api: AdminApi) => Promise<T>,
+): Promise<SaveResult<T>> {
+  const made = adminApi(sessionOf(context));
+  if (!made.ok) return { ok: false, failure: made.failure };
   try {
     return { ok: true, saved: await run(made.api) };
   } catch (error) {

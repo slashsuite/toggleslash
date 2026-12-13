@@ -1,9 +1,20 @@
 import { appShellRootClassFor } from "@hackcove/ui-react";
 import { HeadContent, Scripts, createRootRoute, useHydrated } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { currentUser } from "#/api/session";
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
+  // The signed-in user's email for the shell (OIDC mode; null with the operator password). Read from the
+  // session cookie by the Worker, with no call to the server. The sign-in page has no session to read.
+  beforeLoad: async ({ location }): Promise<{ signedInEmail: string | null }> => {
+    if (location.pathname === "/sign-in") return { signedInEmail: null };
+    try {
+      return { signedInEmail: (await currentUser()).email };
+    } catch {
+      return { signedInEmail: null };
+    }
+  },
   head: () => ({
     meta: [
       { charSet: "utf-8" },

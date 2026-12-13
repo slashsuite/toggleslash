@@ -3,6 +3,14 @@
  * and a session is a cookie holding its expiry and an HMAC of it. Nothing here reads the environment or
  * logs, so a value can only leave through the cookie's signature.
  */
+import {
+  finishSignIn,
+  isSecureUrl,
+  issuerHost,
+  openSession,
+  startSignIn,
+  type OidcSettings,
+} from "./oidc.server.ts";
 import { signInPath } from "./return-path.ts";
 
 export const SESSION_COOKIE = "toggleslash_session";
@@ -14,16 +22,44 @@ const MIN_SECRET_LENGTH = 32;
 export interface AuthSecrets {
   password: string | undefined;
   sessionSecret: string | undefined;
+  /** Set when the Worker signs users in through an OIDC issuer instead of the operator password. */
+  oidc?: OidcSettings | undefined;
 }
 
-/** A variable the operator has to set, and how long it must be. Never carries a value. */
-interface ConfigProblem {
-  variable: string;
-  minimumLength: number;
+/**
+ * A variable the operator has to set: how long it must be (password mode), or what is wrong with it
+ * (OIDC mode). Never carries a value.
+ */
+export type ConfigProblem =
+  | { variable: string; minimumLength: number }
+  | {
+      variable: string;
+      requirement: "is not set" | "must be at least 32 characters" | "must be an https URL";
+    };
+
+function oidcProblems(secrets: AuthSecrets, oidc: OidcSettings): ConfigProblem[] {
+  const problems: ConfigProblem[] = [];
+  const secret = secrets.sessionSecret ?? "";
+  if (secret === "") {
+    problems.push({ variable: "TOGGLESLASH_SESSION_SECRET", requirement: "is not set" });
+  } else if (secret.length < MIN_SECRET_LENGTH) {
+    problems.push({
+      variable: "TOGGLESLASH_SESSION_SECRET",
+      requirement: "must be at least 32 characters",
+    });
+  }
+  if (!isSecureUrl(oidc.issuer)) {
+    problems.push({ variable: "TOGGLESLASH_OIDC_ISSUER", requirement: "must be an https URL" });
+  }
+  if ((oidc.apiUrl ?? "").trim() === "") {
+    problems.push({ variable: "TOGGLESLASH_API_URL", requirement: "is not set" });
+  }
+  return problems;
 }
 
 /** What stops anyone signing in. Empty means the dashboard can be used. */
 export function configProblems(secrets: AuthSecrets): ConfigProblem[] {
+  if (secrets.oidc !== undefined) return oidcProblems(secrets, secrets.oidc);
   const problems: ConfigProblem[] = [];
   if ((secrets.password ?? "").length < MIN_PASSWORD_LENGTH) {
     problems.push({
@@ -111,14 +147,34 @@ function cookieValue(request: Request): string | undefined {
   return undefined;
 }
 
+/**
+ * The session a request carries, for the middleware: the operator's in password mode, the user's token and
+ * email in OIDC mode. `null` when signed out; a misconfigured dashboard has none, whatever it sends.
+ * The only place a session cookie is opened.
+ */
+export type Session = { mode: "password" } | { mode: "oidc"; token: string; email: string };
+
+export async function readSession(
+  request: Request,
+  secrets: AuthSecrets,
+  nowMs: number,
+): Promise<Session | null> {
+  if (configProblems(secrets).length > 0) return null;
+  const secret = secrets.sessionSecret ?? "";
+  if (secrets.oidc !== undefined) {
+    const opened = await openSession(secret, cookieValue(request), nowMs);
+    return opened === null ? null : { mode: "oidc", token: opened.token, email: opened.email };
+  }
+  return (await verifySession(secret, cookieValue(request), nowMs)) ? { mode: "password" } : null;
+}
+
 /** Whether this request carries a live session. A misconfigured dashboard has none, whatever it sends. */
 export async function hasSession(
   request: Request,
   secrets: AuthSecrets,
   nowMs: number,
 ): Promise<boolean> {
-  if (configProblems(secrets).length > 0) return false;
-  return verifySession(secrets.sessionSecret ?? "", cookieValue(request), nowMs);
+  return (await readSession(request, secrets, nowMs)) !== null;
 }
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -140,6 +196,11 @@ function cookieAttributes(requestUrl: string, maxAge: number): string {
 
 export function sessionCookie(requestUrl: string, value: string): string {
   return `${SESSION_COOKIE}=${value}; ${cookieAttributes(requestUrl, SESSION_SECONDS)}`;
+}
+
+/** OIDC mode: the cookie lives as long as the server's session. */
+function oidcSessionCookie(requestUrl: string, value: string, maxAge: number): string {
+  return `${SESSION_COOKIE}=${value}; ${cookieAttributes(requestUrl, maxAge)}`;
 }
 
 export function clearedSessionCookie(requestUrl: string): string {
@@ -178,6 +239,42 @@ async function signIn(request: Request, secrets: AuthSecrets, nowMs: number): Pr
 export interface RequestContext {
   configProblems: ConfigProblem[];
   insecureOrigin: boolean;
+  /** OIDC mode only: the issuer's host, which the sign-in link names. */
+  signInWith?: string;
+}
+
+const notFound = (): Response =>
+  new Response("Not found.", { status: 404, headers: { "content-type": "text/plain" } });
+
+/** `/auth/start` and `/auth/callback`, which run signed out. Anything that stops sign-in shows on /sign-in. */
+async function oidcRoute(
+  request: Request,
+  secrets: AuthSecrets,
+  oidc: OidcSettings,
+  nowMs: number,
+  next: (context: RequestContext, rendered?: Request) => Response | Promise<Response>,
+): Promise<Response> {
+  const url = new URL(request.url);
+  const returnTo = url.searchParams.get("returnTo");
+  if (request.method !== "GET") return notFound();
+  if (configProblems(secrets).length > 0 || insecureOrigin(request.url)) {
+    return redirect(signInPath.to(returnTo));
+  }
+  const secret = secrets.sessionSecret ?? "";
+  if (url.pathname === "/auth/callback") {
+    return finishSignIn(request, oidc, secret, nowMs, (value, maxAge) =>
+      oidcSessionCookie(request.url, value, maxAge),
+    );
+  }
+  const started = await startSignIn(request, oidc, secret, nowMs);
+  if ("redirect" in started) return started.redirect;
+  // The sign-in page, rendered here with the failure, so the status says the issuer failed.
+  const page = new Request(new URL(started.render, url.origin), { headers: request.headers });
+  const rendered = await next(
+    { configProblems: [], insecureOrigin: false, signInWith: issuerHost(oidc.issuer) },
+    page,
+  );
+  return new Response(rendered.body, { status: started.status, headers: rendered.headers });
 }
 
 /**
@@ -189,19 +286,26 @@ export async function gate(
   request: Request,
   secrets: AuthSecrets,
   nowMs: number,
-  next: (context: RequestContext) => Response | Promise<Response>,
+  next: (context: RequestContext, rendered?: Request) => Response | Promise<Response>,
 ): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname.startsWith("/_serverFn/")) {
     return next({ configProblems: [], insecureOrigin: false });
   }
+  const { oidc } = secrets;
+  if (oidc !== undefined && (url.pathname === "/auth/start" || url.pathname === "/auth/callback")) {
+    return oidcRoute(request, secrets, oidc, nowMs, next);
+  }
   const signedIn = await hasSession(request, secrets, nowMs);
   if (url.pathname === "/sign-in") {
-    if (request.method === "POST") return signIn(request, secrets, nowMs);
+    if (request.method === "POST") {
+      return oidc === undefined ? signIn(request, secrets, nowMs) : notFound();
+    }
     if (signedIn) return redirect(signInPath.after(url.searchParams.get("returnTo")));
     return next({
       configProblems: configProblems(secrets),
       insecureOrigin: insecureOrigin(request.url),
+      ...(oidc === undefined ? {} : { signInWith: issuerHost(oidc.issuer) }),
     });
   }
   if (!signedIn) return redirect(signInPath.to(`${url.pathname}${url.search}`));
