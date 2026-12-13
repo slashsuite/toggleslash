@@ -1,6 +1,6 @@
 # ToggleSlash facts
 
-Checked against main at 7a12a04 on 2026-12-11.
+Checked against main at 7951bee on 2026-12-13.
 
 ## What it is
 ToggleSlash is a feature flag service you run yourself: it decides which users see which version of a feature, and you change those decisions from a command line or a web dashboard while the application runs. It is early (alpha), and its npm packages are at version 0.2.0.
@@ -15,7 +15,7 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `targeting-operators`: rules compare strings, numbers, semantic versions and dates, and match regular expressions.
 - `multi-context`: a context can carry several kinds (for example a user and an organisation), and targets, rules and rollouts can name the kind they use.
 - `targeting-concurrency`: saving targeting checks a version number, so a save made on an outdated copy is refused instead of overwriting a newer change.
-- `audit-trail`: every write through the admin API records which credential made it (the admin token or a scoped token) and what changed, with before and after, and the trail can be read back by flag, environment and date.
+- `audit-trail`: every write through the admin API records which credential made it (the admin token, a scoped token or a signed-in user) and what changed, with before and after, and the trail can be read back by flag, environment and date.
 - `usage-counts`: the server counts how often each flag variation is served per day, and stores counts only, never a user's context or key.
 - `flag-lifecycle`: each flag shows whether it is new, active, inactive or archived, from its creation date and its recent usage counts.
 - `flag-tags`: flags carry tags, and the flag list can be filtered by tag.
@@ -24,6 +24,8 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `ruleset-lookup`: each ruleset the server sends to an SDK has a hash, and the server can show what the flags were under a hash it served.
 - `sdk-keys`: server and client SDK keys are made per environment and stored only as a hash and a prefix.
 - `scoped-tokens`: API tokens can be limited to one project and to read or write, and always expire.
+- `server-sign-in`: the server can sign people in with an OIDC provider you configure, to a session of 12 hours; only a person the admin added by email, with a role on a project, gets one.
+- `project-roles`: each signed-in user has one role per project (viewer, editor or admin), set through the admin API; managing SDK keys and environments needs admin. The CLI and the dashboard do not use users or roles yet.
 - `secure-mode`: in an environment with secure mode on, a browser can evaluate flags only for a context the application's own server signed.
 - `client-visibility`: a client key (used in browsers) sees only flags marked visible to client keys; a new flag is hidden until marked.
 - `live-updates`: SDKs get changes through a stream from the server, with polling when the stream is down; the stream works within one server process.
@@ -41,7 +43,7 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `example-app`: an example shop checkout uses the server and browser SDKs, and `bun run stack` starts it with the server, seeded flags and the dashboard on one machine.
 
 ## Planned
-- `user-accounts-and-roles`: users, roles and project scoping, so a team does not share one admin token.
+- `user-accounts-in-dashboard-and-cli`: signing in to the dashboard and managing users from the CLI with the server's users and roles.
 - `approvals`: approvals and required comments before a change goes live.
 - `scheduled-changes`: flag and segment changes scheduled for a later time.
 - `progressive-rollouts`: rollouts that raise the percentage in automatic steps.

@@ -32,6 +32,13 @@ expiring in 1 to 365 days (`toggleslash tokens create`, which takes the root tok
 keys, and a `read` token can list them, so treat both as you would the admin token, within that project. The server stores
 only a hash and a prefix; the plain token is shown once. There is no rotation: create a new one, then revoke the old.
 
+People can sign in with your OIDC provider instead of sharing the admin token. Set `TOGGLESLASH_OIDC_ISSUER` to the
+provider's issuer URL (HTTPS; the server reads `<issuer>/.well-known/openid-configuration` and the keys it names) and
+`TOGGLESLASH_OIDC_AUDIENCE` to the client id the ID tokens are issued for. The server needs no client secret. Then add each
+person by email and give them a role per project with the root token (`POST /api/v1/users`,
+`PUT /api/v1/users/{email}/grants/{project}`); only a person you added, with a verified email and at least one grant, can
+sign in. A session lasts 12 hours. The roles are in [the architecture](architecture.md#auth).
+
 Compose publishes the port on `127.0.0.1` only, because the server speaks plain HTTP and the admin
 token and SDK keys travel in headers. To expose it, put a TLS-terminating reverse proxy in front and
 leave the published port on loopback.
@@ -49,6 +56,8 @@ every `*.db` file and the other apps out of it.
 | Setting | Where | Meaning |
 | --- | --- | --- |
 | `TOGGLESLASH_ADMIN_TOKEN` | environment, required by `compose.yaml` | the root admin token for `/api/v1`; scoped tokens are created through the API and live in the database |
+| `TOGGLESLASH_OIDC_ISSUER` | environment, optional | the OIDC issuer URL users sign in with; with it or the next one unset, sign-in is off (`POST /api/v1/sessions` answers 404) |
+| `TOGGLESLASH_OIDC_AUDIENCE` | environment, optional | the OIDC client id an ID token must be issued for |
 | `TOGGLESLASH_DB_PATH` | environment, `/data/toggleslash.db` in the image | the SQLite file; keep it on the `/data` volume |
 | `TOGGLESLASH_RULESET_RETENTION_DAYS` | environment, optional, default `90` | how long a replaced ruleset is kept for lookup by its hash (`.../rulesets/{hash}`, `diagnose --etag`, the dashboard page), counted from when a newer one took its place; `0` keeps every one and the table grows without limit; anything but a whole number stops the server at startup |
 
