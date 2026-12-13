@@ -1,13 +1,4 @@
-import {
-  Button,
-  Callout,
-  CenteredLayout,
-  Field,
-  Input,
-  Stack,
-  Text,
-  TextLink,
-} from "@hackcove/ui-react";
+import { Button, Callout, CenteredLayout, Field, Input, Stack, Text } from "@hackcove/ui-react";
 import { createFileRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { getGlobalStartContext } from "@tanstack/react-start";
@@ -201,10 +192,9 @@ function OidcSignIn({ issuer, returnTo, error, retry }: OidcSignInProps) {
             <Text>{errorText(error, retry)}</Text>
           </Callout>
         )}
-        {/* A plain link: the Worker's /auth/start answers with the redirect to the issuer. */}
-        <TextLink href={`/auth/start?returnTo=${encodeURIComponent(returnTo)}`}>
+        <Button href={`/auth/start?returnTo=${encodeURIComponent(returnTo)}`}>
           Sign in with {issuer}
-        </TextLink>
+        </Button>
       </Stack>
     </CenteredLayout>
   );

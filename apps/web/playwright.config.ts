@@ -8,6 +8,8 @@ import {
   SIGNED_IN_STATE,
   STACK_STEP,
   STACKS,
+  OIDC_API_PORT,
+  OIDC_PORT,
   UNCONFIGURED_PORT,
 } from "./e2e/constants.ts";
 
@@ -106,7 +108,7 @@ export default defineConfig({
         {
           name: "phone",
           dependencies: ["setup"],
-          testIgnore: /smoke\.spec\.ts/,
+          testIgnore: [/smoke\.spec\.ts/, /oidc-.*\.spec\.ts/],
           use: { ...devices["iPhone 15"], browserName: "chromium", storageState: SIGNED_IN_STATE },
         },
       ],
@@ -151,6 +153,28 @@ export default defineConfig({
             TOGGLESLASH_SESSION_SECRET: "",
           },
           url: `http://localhost:${UNCONFIGURED_PORT}`,
+          reuseExistingServer: false,
+          timeout: 60_000,
+        },
+        {
+          command: `bun e2e/fake-api.ts ${OIDC_API_PORT} oidc`,
+          url: `http://127.0.0.1:${OIDC_API_PORT}/health`,
+          reuseExistingServer: false,
+          timeout: 60_000,
+        },
+        {
+          // The same build in OIDC mode: the fake API is its issuer too, and there is no password.
+          command: `vite preview --port ${OIDC_PORT} --strictPort --bypass-lock`,
+          env: {
+            ...WORKER_ENV,
+            TOGGLESLASH_OIDC_ISSUER: `http://127.0.0.1:${OIDC_API_PORT}`,
+            TOGGLESLASH_OIDC_CLIENT_ID: "e2e-dashboard",
+            TOGGLESLASH_OIDC_CLIENT_SECRET: "",
+            TOGGLESLASH_SESSION_SECRET: E2E_SESSION_SECRET,
+            TOGGLESLASH_OPERATOR_PASSWORD: "",
+            TOGGLESLASH_API_URL: `http://127.0.0.1:${OIDC_API_PORT}`,
+          },
+          url: `http://localhost:${OIDC_PORT}`,
           reuseExistingServer: false,
           timeout: 60_000,
         },

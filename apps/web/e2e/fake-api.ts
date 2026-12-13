@@ -16,6 +16,7 @@ import {
   deleteEnvironment,
   updateEnvironment,
 } from "./fake-environments.ts";
+import { onOidc, resetOidc, userAuthorized } from "./fake-oidc.ts";
 import { auditPage, onKeys, onSegments, resetSecrets, rulesetAt } from "./fake-operator.ts";
 import {
   historyOf,
@@ -28,6 +29,8 @@ import {
 } from "./fake-config.ts";
 
 const LISTEN_PORT = Number(process.argv[2] ?? API_PORT);
+/** `oidc`: also a fake issuer, and admin calls take the user's session token instead of the root token. */
+const OIDC = process.argv[3] === "oidc";
 
 function send(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json" });
@@ -251,22 +254,33 @@ async function api(
   return onProject({ req, res, project }, rest, query);
 }
 
-createServer((req, res) => {
+function authorized(req: IncomingMessage): boolean {
+  return OIDC
+    ? userAuthorized(req.headers.authorization)
+    : req.headers.authorization === `Bearer ${E2E_ADMIN_TOKEN}`;
+}
+
+async function serve(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", "http://fake");
+  if (OIDC && (await onOidc(req, res, url))) return undefined;
   if (url.pathname === "/__reset") {
     reset();
     resetSecrets();
+    resetOidc();
     return send(res, 200, { ok: true });
   }
   if (url.pathname === "/health") return send(res, 200, { status: "ok" });
-  if (req.headers.authorization !== `Bearer ${E2E_ADMIN_TOKEN}`) {
-    return problem(res, 401, "unauthorized", "Missing or wrong admin token.");
+  if (!authorized(req)) return problem(res, 401, "unauthorized", "Missing or wrong token.");
+  if (OIDC && url.pathname === "/api/v1/sessions/current" && req.method === "DELETE") {
+    return send(res, 204, undefined);
   }
-  api(req, res, url.pathname.split("/").slice(3).map(decodeURIComponent), url.searchParams).catch(
-    () => {
-      problem(res, 500, "internal", "The fake API failed.");
-    },
-  );
+  return api(req, res, url.pathname.split("/").slice(3).map(decodeURIComponent), url.searchParams);
+}
+
+createServer((req, res) => {
+  serve(req, res).catch(() => {
+    problem(res, 500, "internal", "The fake API failed.");
+  });
 }).listen(LISTEN_PORT, "127.0.0.1", () => {
   process.stdout.write(`fake API on http://127.0.0.1:${LISTEN_PORT}\n`);
 });
