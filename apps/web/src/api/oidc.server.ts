@@ -6,13 +6,21 @@
  */
 import { signInPath } from "./return-path.ts";
 import { createSession } from "./oidc-session.server.ts";
-import { base64url, isRecord, open, randomText, seal } from "./sealed.server.ts";
-
-import { encoder, fromBase64url, readCookie, sealSession } from "./sealed.server.ts";
+import {
+  base64url,
+  CALL_TIMEOUT_MS,
+  encoder,
+  fromBase64url,
+  isRecord,
+  open,
+  randomText,
+  readCookie,
+  seal,
+  sealSession,
+  trimSlash,
+} from "./sealed.server.ts";
 
 export { openSession, sealSession } from "./sealed.server.ts";
-
-const CALL_TIMEOUT_MS = 10_000;
 
 /** `fetch`, narrowed to what this file calls, so a test can pass a fake issuer and a fake server. */
 export type Fetch = (input: string, init: RequestInit) => Promise<Response>;
@@ -71,7 +79,7 @@ function cookie(requestUrl: string, { name, value, path, maxAge }: CookieSpec): 
 
 const flowCookie = (requestUrl: string, value: string): string =>
   cookie(requestUrl, { name: FLOW_COOKIE, value, path: "/auth", maxAge: FLOW_SECONDS });
-const clearedFlowCookie = (requestUrl: string): string =>
+export const clearedFlowCookie = (requestUrl: string): string =>
   cookie(requestUrl, { name: FLOW_COOKIE, value: "", path: "/auth", maxAge: 0 });
 
 function redirect(location: string, cookies: string[]): Response {
@@ -89,11 +97,6 @@ export type SignInError =
   | "rate_limited"
   | "failed";
 
-function signInErrorPath(returnTo: unknown, error: SignInError, retry?: number): string {
-  const retryPart = retry === undefined ? "" : `retry=${retry}&`;
-  return signInPath.to(returnTo).replace("/sign-in?", `/sign-in?error=${error}&${retryPart}`);
-}
-
 type AuthMethod = "client_secret_basic" | "client_secret_post" | "none";
 
 /** Basic with a secret, unless discovery lists post and not basic; a public client sends none. */
@@ -104,8 +107,6 @@ export function chooseAuthMethod(clientSecret: string | undefined, supported: un
     ? "client_secret_post"
     : "client_secret_basic";
 }
-
-const trimSlash = (text: string): string => text.replace(/\/+$/, "");
 
 interface Discovery {
   authorizationEndpoint: string;
@@ -173,7 +174,7 @@ export async function startSignIn(
   const returnTo = new URL(request.url).searchParams.get("returnTo");
   const found = await discover(settings);
   if (found === null) {
-    return { render: signInErrorPath(returnTo, "issuer_unavailable"), status: 502 };
+    return { render: signInPath.error(returnTo, "issuer_unavailable"), status: 502 };
   }
   const flow: Flow = {
     state: randomText(),
@@ -291,7 +292,7 @@ export async function finishSignIn(
   const cleared = clearedFlowCookie(request.url);
   const flow = await openFlow(sessionSecret, readCookie(request, FLOW_COOKIE), nowMs);
   const fail = (error: SignInError, retry?: number): Response =>
-    redirect(signInErrorPath(flow?.returnTo ?? "/", error, retry), [cleared]);
+    redirect(signInPath.error(flow?.returnTo ?? "/", error, retry), [cleared]);
   if (flow === null) return fail("failed");
   const params = new URL(request.url).searchParams;
   const code = params.get("code");

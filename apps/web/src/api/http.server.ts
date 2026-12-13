@@ -56,7 +56,9 @@ export function apiPath(...segments: string[]): string {
 }
 
 /** The server's `{ "error": { "code", "message" } }`, or nothing when the body is not that. */
-function errorParts(text: string): { code: string | undefined; message: string } | undefined {
+export function errorParts(
+  text: string,
+): { code: string | undefined; message: string } | undefined {
   try {
     const parsed: unknown = JSON.parse(text);
     const error = isRecord(parsed) ? parsed["error"] : undefined;
@@ -152,11 +154,17 @@ function refusal(status: number, behindAccess: boolean): ApiFailure | undefined 
   return undefined;
 }
 
+/** A Retry-After header in whole seconds, or undefined when there is none or it is a date. */
+export function retryAfterSeconds(header: string | null): number | undefined {
+  return header !== null && /^\d{1,6}$/.test(header) ? Number(header) : undefined;
+}
+
 /** The text a 429 shows: how long the server asks to wait, when it says. */
 function tooManyFailures(retryAfter: string | null): string {
-  return retryAfter !== null && /^\d{1,6}$/.test(retryAfter)
-    ? `Too many failed sign-ins. Try again in ${retryAfter} seconds.`
-    : "Too many failed sign-ins. Try again later.";
+  const seconds = retryAfterSeconds(retryAfter);
+  return seconds === undefined
+    ? "Too many failed sign-ins. Try again later."
+    : `Too many failed sign-ins. Try again in ${seconds} seconds.`;
 }
 
 /**

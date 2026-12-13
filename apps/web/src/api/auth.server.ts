@@ -4,6 +4,7 @@
  * logs, so a value can only leave through the cookie's signature.
  */
 import {
+  clearedFlowCookie,
   finishSignIn,
   isSecureUrl,
   issuerHost,
@@ -256,20 +257,23 @@ export interface RequestContext {
 const notFound = (): Response =>
   new Response("Not found.", { status: 404, headers: { "content-type": "text/plain" } });
 
+type OidcSecrets = AuthSecrets & { oidc: OidcSettings };
+const hasOidc = (secrets: AuthSecrets): secrets is OidcSecrets => secrets.oidc !== undefined;
+
 /** `/auth/start` and `/auth/callback`, which run signed out. Anything that stops sign-in shows on /sign-in. */
 async function oidcRoute(
   request: Request,
-  secrets: AuthSecrets,
+  secrets: OidcSecrets,
   nowMs: number,
   next: (context: RequestContext, rendered?: Request) => Response | Promise<Response>,
 ): Promise<Response> {
   const { oidc } = secrets;
   const url = new URL(request.url);
-  if (oidc === undefined) return notFound();
   const returnTo = url.searchParams.get("returnTo");
   if (request.method !== "GET") return notFound();
   if (configProblems(secrets).length > 0 || insecureOrigin(request.url)) {
-    return redirect(signInPath.to(returnTo));
+    // Sign-in cannot run now: drop any flow a start left, and say why on /sign-in.
+    return redirect(signInPath.to(returnTo), clearedFlowCookie(request.url));
   }
   const secret = secrets.sessionSecret ?? "";
   if (url.pathname === "/auth/callback") {
@@ -332,7 +336,7 @@ export async function gate(
   if (url.pathname.startsWith("/_serverFn/")) {
     return next({ configProblems: [], insecureOrigin: false });
   }
-  if (secrets.oidc !== undefined && OIDC_PATHS.has(url.pathname)) {
+  if (hasOidc(secrets) && OIDC_PATHS.has(url.pathname)) {
     return oidcRoute(request, secrets, nowMs, next);
   }
   const signedIn = await hasSession(request, secrets, nowMs);

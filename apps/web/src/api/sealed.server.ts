@@ -95,3 +95,8 @@ export async function openSession(
   if (typeof t !== "string" || typeof m !== "string" || typeof e !== "number") return null;
   return e > nowMs ? { token: t, email: m, expiresAt: e } : null;
 }
+
+/** How long a call to the issuer or the server may take. */
+export const CALL_TIMEOUT_MS = 10_000;
+
+export const trimSlash = (url: string): string => url.replace(/\/+$/, "");

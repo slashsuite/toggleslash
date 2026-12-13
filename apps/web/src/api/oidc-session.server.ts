@@ -1,19 +1,7 @@
 /** `POST /api/v1/sessions`: the server turns an ID token into a session, or says why not. */
 import type { OidcSession, OidcSettings, SignInError } from "./oidc.server.ts";
-import { isRecord } from "./sealed.server.ts";
-
-const CALL_TIMEOUT_MS = 10_000;
-const trimSlash = (url: string): string => url.replace(/\/+$/, "");
-
-function errorCode(text: string): string | undefined {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    const error = isRecord(parsed) ? parsed["error"] : undefined;
-    return isRecord(error) && typeof error["code"] === "string" ? error["code"] : undefined;
-  } catch {
-    return undefined;
-  }
-}
+import { errorParts, retryAfterSeconds } from "./http.server.ts";
+import { CALL_TIMEOUT_MS, isRecord, trimSlash } from "./sealed.server.ts";
 
 export type Exchanged = { session: OidcSession } | { error: SignInError; retry?: number };
 
@@ -60,10 +48,8 @@ function created(text: string): Exchanged {
 }
 
 function rateLimited(response: Response): Exchanged {
-  const header = response.headers.get("retry-after") ?? "";
-  return /^\d{1,6}$/.test(header)
-    ? { error: "rate_limited", retry: Number(header) }
-    : { error: "rate_limited" };
+  const retry = retryAfterSeconds(response.headers.get("retry-after"));
+  return retry === undefined ? { error: "rate_limited" } : { error: "rate_limited", retry };
 }
 
 const KNOWN: Record<number, SignInError> = {
@@ -75,7 +61,7 @@ const KNOWN: Record<number, SignInError> = {
 function refusal(response: Response, text: string): Exchanged {
   if (response.status === 201) return created(text);
   if (response.status === 429) return rateLimited(response);
-  const code = errorCode(text);
+  const code = errorParts(text)?.code;
   if (code !== undefined && KNOWN[response.status] === code) return { error: code };
   return { error: response.status === 503 ? "issuer_unavailable" : "failed" };
 }

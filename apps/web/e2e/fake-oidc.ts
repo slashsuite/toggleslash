@@ -11,16 +11,23 @@ import { text as readText } from "node:stream/consumers";
 const E2E_USER_TOKEN = "e2e-user-session-token-51d9";
 export const E2E_USER_EMAIL = "ada@example.test";
 
-const state = { ended: false, nonces: new Map<string, string>() };
+const state = { ended: false, refused: 0, nonces: new Map<string, string>() };
 
 export function resetOidc(): void {
   state.ended = false;
+  state.refused = 0;
   state.nonces.clear();
 }
 
-/** Whether an admin call may go on: the user's token, while its session lasts. */
-export const userAuthorized = (header: string | undefined): boolean =>
-  !state.ended && header === `Bearer ${E2E_USER_TOKEN}`;
+/**
+ * Whether an admin call may go on: the user's token, while its session lasts. A user's token refused after
+ * the session ended is counted, so a test can see the Worker stop after the first 401.
+ */
+export function userAuthorized(header: string | undefined): boolean {
+  const user = header === `Bearer ${E2E_USER_TOKEN}`;
+  if (user && state.ended) state.refused += 1;
+  return user && !state.ended;
+}
 
 const base64url = (value: unknown): string =>
   Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -83,6 +90,8 @@ export async function onOidc(
   } else if (route === "POST /__end-sessions") {
     state.ended = true;
     send(res, 200, { ok: true });
+  } else if (route === "GET /__refused") {
+    send(res, 200, { refused: state.refused });
   } else {
     return false;
   }

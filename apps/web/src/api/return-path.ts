@@ -18,5 +18,8 @@ const query = (returnTo: unknown, extra = ""): string =>
 export const signInPath = {
   to: (returnTo: unknown): string => query(returnTo),
   failed: (returnTo: unknown): string => query(returnTo, "failed=true&"),
+  /** An OIDC sign-in that failed, with the seconds to wait when the server is rate limiting. */
+  error: (returnTo: unknown, error: string, retry?: number): string =>
+    query(returnTo, `error=${error}&${retry === undefined ? "" : `retry=${retry}&`}`),
   after: (returnTo: unknown): string => safeReturnPath(returnTo),
 };

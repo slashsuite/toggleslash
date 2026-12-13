@@ -154,6 +154,19 @@ describe("starting sign-in", () => {
     expect(locationOf(response).pathname).toBe("/sign-in");
     expect(world.calls).toEqual([]);
   });
+
+  test("a callback on an insecure origin clears the flow cookie", async () => {
+    const world = fakeWorld();
+    const response = await gate(
+      new Request("http://dash.test/auth/callback?code=c&state=s"),
+      secretsOf(world),
+      NOW,
+      page,
+    );
+    expect(response.status).toBe(303);
+    expect(response.headers.get("set-cookie")).toMatch(/Max-Age=0/i);
+    expect(world.calls).toEqual([]);
+  });
 });
 
 describe("the token endpoint's client authentication", () => {

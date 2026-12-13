@@ -14,6 +14,12 @@ test.beforeEach(async () => {
   expect((await fetch(`${API}/__reset`, { method: "POST" })).ok).toBe(true);
 });
 
+/** How many admin calls the fake API refused to the ended session: the Worker must stop at the first. */
+async function refused(): Promise<unknown> {
+  const answer: unknown = await (await fetch(`${API}/__refused`)).json();
+  return answer;
+}
+
 async function signIn(page: import("@playwright/test").Page) {
   await page.goto("/audit");
   await expect(page).toHaveURL(/\/sign-in\?returnTo=%2Faudit$/);
@@ -40,6 +46,7 @@ test("a page load after the server ended the session goes to sign-in and clears 
   await expect(page).toHaveURL(/\/sign-in\?returnTo=%2Fkeys$/);
   const cookies = await context.cookies(ORIGIN);
   expect(cookies.map((cookie) => cookie.name)).not.toContain(COOKIE);
+  expect(await refused()).toEqual({ refused: 1 });
 });
 
 test("a server function call after the server ended the session clears the cookie and goes to sign-in", async ({
@@ -53,4 +60,5 @@ test("a server function call after the server ended the session clears the cooki
   await expect(page).toHaveURL(/\/sign-in\?returnTo=/);
   const cookies = await context.cookies(ORIGIN);
   expect(cookies.map((cookie) => cookie.name)).not.toContain(COOKIE);
+  expect(await refused()).toEqual({ refused: 1 });
 });
