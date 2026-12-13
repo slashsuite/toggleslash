@@ -277,7 +277,104 @@ jobs:
           docker compose exec -T server ls -l /data
           [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/projects)" = 401 ]
           [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOGGLESLASH_ADMIN_TOKEN" http://127.0.0.1:8080/api/v1/projects)" = 200 ]
-      - name: Data survives a restart, a backup and a restore (docs/self-hosting.md)
+      - name: The backup, verify and restore runbook, as written (docs/self-hosting.md, Backup)
+        # The doc's commands word for word. The one change is the `backup=` line of the verify and restore blocks,
+        # which the doc writes with an example name; here it names the file or directory the run made.
+        run: |
+          set -o pipefail
+          api=http://127.0.0.1:8080/api/v1
+          auth="Authorization: Bearer $TOGGLESLASH_ADMIN_TOKEN"
+          json='Content-Type: application/json'
+          read_flags() {
+            for f in runbook-a runbook-b; do
+              curl -fsS -H "$auth" "$api/projects/runbook/flags/$f/environments/prod" | jq -S -c --arg k "$f" '{key: $k} + .' || return 1
+            done
+          }
+          toggle() {
+            curl -fsS -o /dev/null -X POST -H "$auth" -H "$json" -d "{\"on\":$2}" "$api/projects/runbook/flags/$1/environments/prod/toggle"
+          }
+          wait_health() {
+            for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8080/health && echo && return 0; sleep 1; done
+            echo "/health did not answer" >&2; return 1
+          }
+          same() {
+            if [ "$1" != "$2" ]; then echo "flags differ: want" >&2; echo "$1" >&2; echo "got" >&2; echo "$2" >&2; return 1; fi
+            echo "flags match"
+          }
+          set -x
+          curl -fsS -X POST -H "$auth" -H "$json" -d '{"key":"runbook","name":"Runbook"}' "$api/projects"
+          curl -fsS -X POST -H "$auth" -H "$json" -d '{"key":"prod","name":"Production"}' "$api/projects/runbook/environments"
+          for f in runbook-a runbook-b; do
+            curl -fsS -X POST -H "$auth" -H "$json" -d "{\"key\":\"$f\",\"name\":\"$f\",\"variations\":[true,false]}" "$api/projects/runbook/flags"
+          done
+          at_online=$(read_flags)
+
+          # Online backup, while the server serves.
+          backup="toggleslash-$(date +%Y%m%d-%H%M%S).db"
+          docker compose exec server dotnet ToggleSlash.Server.dll backup "/data/backups/$backup"
+          docker compose cp "server:/data/backups/$backup" "./$backup"
+          docker compose exec server rm "/data/backups/$backup"
+          online="$backup"
+          ls -l "./$online"
+
+          # Verify it.
+          backup="$online"
+          docker compose run --rm --no-deps -v "$PWD/$backup:/restore/toggleslash.db:ro" server \
+            verify /restore/toggleslash.db
+
+          toggle runbook-a true
+          at_cold=$(read_flags)
+          [ "$at_cold" != "$at_online" ]
+
+          # Cold backup.
+          backup="toggleslash-backup-$(date +%Y%m%d-%H%M%S)"
+          docker compose stop server
+          docker compose cp server:/data/. "./$backup"
+          docker compose start server
+          cold="$backup"
+          ls -lR "./$cold"
+          test -f "./$cold/toggleslash.db"
+          wait_health
+
+          # Verify it: the file alone, then the directory form.
+          backup="$cold/toggleslash.db"
+          docker compose run --rm --no-deps -v "$PWD/$backup:/restore/toggleslash.db:ro" server \
+            verify /restore/toggleslash.db
+          backup="$cold"
+          docker compose run --rm --no-deps -v "$PWD/$backup:/restore:ro" server \
+            verify /restore/toggleslash.db
+
+          # Change a flag, restore the online backup: the flags are back to when it was taken.
+          before=$(read_flags)
+          toggle runbook-b true
+          now=$(read_flags)
+          [ "$now" != "$before" ]
+          backup="$online"
+          docker compose stop server
+          docker compose run --rm --no-deps --user 0 --entrypoint bash \
+            -v "$PWD/$backup:/backup/toggleslash.db:ro" server \
+            -c 'rm -f /data/toggleslash.db* && cp /backup/toggleslash.db /data/ && chown -R 1654 /data'
+          docker compose start server
+          wait_health
+          now=$(read_flags)
+          same "$at_online" "$now"
+
+          # Change a flag, restore the cold backup directory: the flags are back to when it was taken.
+          before=$(read_flags)
+          toggle runbook-b true
+          now=$(read_flags)
+          [ "$now" != "$before" ]
+          backup="$cold"
+          docker compose stop server
+          docker compose run --rm --no-deps --user 0 --entrypoint bash \
+            -v "$PWD/$backup:/backup:ro" server \
+            -c 'rm -f /data/toggleslash.db* && cp -a /backup/. /data/ && chown -R 1654 /data'
+          docker compose start server
+          wait_health
+          now=$(read_flags)
+          same "$at_cold" "$now"
+          docker compose exec -T server ls -ln /data
+      - name: Data survives a restart, a backup and a restore into an empty volume
         run: |
           auth="Authorization: Bearer $TOGGLESLASH_ADMIN_TOKEN"
           curl -fsS -X POST -H "$auth" -H 'Content-Type: application/json' \

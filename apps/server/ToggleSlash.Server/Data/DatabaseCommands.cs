@@ -81,7 +81,8 @@ public static class DatabaseCommands
             return 1;
         }
 
-        var check = Check(target);
+        // The copy is in DELETE mode in a directory this command writes to, so it is checked where it is.
+        var check = CheckInPlace(target);
         if (check.Problem is not null)
         {
             Remove(target);
@@ -94,7 +95,7 @@ public static class DatabaseCommands
     }
 
     /// <summary>
-    /// Opens a database file read-only and passes it when SQLite finds it intact and every migration it records is one
+    /// Checks a private copy of a database file and passes it when SQLite finds it intact and every migration it records is one
     /// this build knows, so the server would start on it without guessing at a newer schema.
     /// </summary>
     public static int Verify(string[] args, TextWriter output, TextWriter error)
@@ -108,7 +109,7 @@ public static class DatabaseCommands
             return 2;
         }
 
-        var check = Check(Path.GetFullPath(path));
+        var check = Check(Path.GetFullPath(path), error);
         if (check.Problem is not null)
         {
             output.WriteLine($"fail {check.Problem}");
@@ -120,13 +121,51 @@ public static class DatabaseCommands
 
     private sealed record Result(string? Latest, string? Problem);
 
-    private static Result Check(string path)
+    /// <summary>
+    /// Checks a copy, never the file itself. A cold backup is the server's own file, so its header says WAL, and SQLite
+    /// reads a WAL-mode file only where it can make a -shm beside it: a read-only mount refuses that. The copy sits in a
+    /// directory of its own with the -wal beside the file, when there is one, so a cold copy taken after an unclean stop
+    /// is checked with the writes its -wal holds, and the file and its directory are left as they were.
+    /// </summary>
+    private static Result Check(string path, TextWriter error)
     {
         if (!File.Exists(path))
         {
             return new(null, $"no such file: {path}");
         }
 
+        DirectoryInfo? scratch = null;
+        try
+        {
+            scratch = Directory.CreateTempSubdirectory("toggleslash-verify-");
+            var copy = Path.Combine(scratch.FullName, "verify.db");
+            File.Copy(path, copy);
+            if (File.Exists($"{path}-wal"))
+            {
+                File.Copy($"{path}-wal", $"{copy}-wal");
+            }
+            return CheckInPlace(copy);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new(null, exception.Message);
+        }
+        finally
+        {
+            try
+            {
+                scratch?.Delete(recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The check already has its answer; the copy left behind holds the data, so say where it is.
+                error.WriteLine($"warning: could not remove {scratch!.FullName}: {exception.Message}");
+            }
+        }
+    }
+
+    private static Result CheckInPlace(string path)
+    {
         try
         {
             var connectionString = ConnectionString(path, SqliteOpenMode.ReadOnly);

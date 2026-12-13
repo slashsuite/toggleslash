@@ -98,11 +98,13 @@ docker compose start server
 ```
 
 `$backup` holds `toggleslash.db` (and, only after an unclean stop, its `-wal` and `-shm` files, which belong
-with it). Each cold backup gets its own directory, so a later one never mixes files with an earlier one.
+with it), and an empty `backups` directory once an online backup has run. Each cold backup gets its own directory,
+so a later one never mixes files with an earlier one.
 
-**Verify a file** with `verify <file>`. It opens the file read-only and passes it (prints `ok <latest migration>`,
-exits 0) when SQLite's `integrity_check` finds it intact and every migration it records is one this version of
-the server knows. Otherwise it prints `fail` and the reason and exits 1, a missing file included. A file from a
+**Verify a file** with `verify <file>`. It checks a copy of the file (with its `-wal`, when there is one beside it)
+in the container's temp directory, so it never writes beside the file and needs room for one more copy. It passes the
+file (prints `ok <latest migration>`, exits 0) when SQLite's `integrity_check` finds it intact and every migration it
+records is one this version of the server knows. Otherwise it prints `fail` and the reason and exits 1, a missing file included. A file from a
 newer server fails here, because an older server is not promised to run on it (see Upgrade).
 
 **Restore** into the stopped server's volume. First verify the online backup with the image you are about to
@@ -113,6 +115,9 @@ backup="toggleslash-20261211.db"    # the file to restore, in the current direct
 docker compose run --rm --no-deps -v "$PWD/$backup:/restore/toggleslash.db:ro" server \
   verify /restore/toggleslash.db
 ```
+
+To verify a cold backup directory, mount the directory, so a `-wal` beside the file is checked with it:
+`-v "$PWD/$backup:/restore:ro"`, then `verify /restore/toggleslash.db`.
 
 Then copy it in. `docker compose cp` would write the file as root, and the server runs as UID 1654, so copy
 and `chown` in one throwaway container instead. An online backup is one file, so it replaces
@@ -131,6 +136,10 @@ To restore a cold backup directory, mount the directory instead and copy all of 
 
 There is no restore command and no backup or restore route in the API: a restore is always this cold copy
 into a stopped server, and a full copy of the data is reachable only from a shell on the host.
+
+`docker compose start server` returns before the server answers, so a request in the first second can get
+`Connection reset by peer`. Retry `curl -fsS http://127.0.0.1:8080/health` until it answers, or wait until
+`docker compose ps server` shows `healthy`, before you check the restored flags.
 
 ## Upgrade
 
@@ -306,6 +315,8 @@ every client as the bridge's gateway address. If the limits trip for everyone to
 ## How this is tested
 
 The `container` job in `.github/workflows/ci.yml` builds the image, brings the stack up, checks `/health`, that
-the container runs as a non-root user and enforces the admin token, and that a project survives a restart and
-the cold backup and restore above, then runs `docker compose down -v`. It pushes nothing and uses a throwaway
+the container runs as a non-root user and enforces the admin token, and runs the Backup section as written: the online
+backup, the cold backup, `verify` on each, and the restore of each, with a flag changed before every restore and the
+flags read back after it equal to the flags when that backup was taken. It also checks that a project survives a restart
+and a restore into an empty volume, then runs `docker compose down -v`. It pushes nothing and uses a throwaway
 token, not a repository secret.
