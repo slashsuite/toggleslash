@@ -162,8 +162,9 @@ describe("the OIDC session cookie", () => {
 
   test("a tampered one is signed out", async () => {
     const value = await sealed();
+    // Not the last character: its low bits can be base64url padding that decodes to the same bytes.
     const verdicts = await Promise.all(
-      [0, 5, 20, value.length - 1].map((i) =>
+      [0, 5, 20, value.length - 2].map((i) =>
         readSession(withCookie(flipAt(value, i)), secretsOf(fakeWorld()), NOW),
       ),
     );
