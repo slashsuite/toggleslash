@@ -9,6 +9,9 @@ export const STACKS = 4;
 export const STACK_STEP = 10;
 /** The same build, started with neither sign-in secret. */
 export const UNCONFIGURED_PORT = 4422;
+/** The same build in OIDC mode, against its own fake API that is also the issuer (`bun e2e/fake-api.ts <port> oidc`). */
+export const OIDC_PORT = 4423;
+export const OIDC_API_PORT = 4424;
 /** Throwaway: it only means something to the fake API, and is not a credential for anything. */
 export const E2E_ADMIN_TOKEN = "e2e-admin-token-9f3c1a";
 /** Throwaway, like the token: they sign in to this run's fake data and nothing else. */

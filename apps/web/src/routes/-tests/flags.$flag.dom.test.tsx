@@ -142,3 +142,23 @@ test("shows the flag's history and its usage in the chosen environment", async (
   // Only the chosen environment's counts.
   expect(usage.queryByText("Evaluations in staging")).toBeNull();
 });
+
+test("shows a signed-in user's actor in the flag's history as the server records it", async () => {
+  load.mockResolvedValue({
+    ...checkoutDetail(),
+    history: [
+      {
+        id: 4,
+        at: "2026-11-05T08:00:00Z",
+        actor: "user:ada@example.test",
+        entityType: "flag_config",
+        action: "config.updated",
+        environment: "production",
+        version: 4,
+      },
+    ],
+  });
+  await render(PAGE, { url: URL });
+  const history = within(screen.getByRole("list", { name: "History of this flag" }));
+  expect(history.getByText("2026-11-05 08:00:00 UTC, user:ada@example.test")).toBeTruthy();
+});

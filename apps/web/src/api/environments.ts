@@ -20,8 +20,8 @@ function newEnvironmentInput(data: unknown): NewEnvironmentInput {
 
 export const createEnvironment = createServerFn({ method: "POST" })
   .validator(newEnvironmentInput)
-  .handler(({ data }): Promise<SaveResult<Environment>> =>
-    save((api) => api.createEnvironment(data.project, data.key, data.name)),
+  .handler(({ data, context }): Promise<SaveResult<Environment>> =>
+    save(context, (api) => api.createEnvironment(data.project, data.key, data.name)),
   );
 
 interface RenameEnvironmentInput {
@@ -38,8 +38,8 @@ function renameEnvironmentInput(data: unknown): RenameEnvironmentInput {
 /** Changes an environment's name. Its key is what code and URLs use, and never changes. */
 export const renameEnvironment = createServerFn({ method: "POST" })
   .validator(renameEnvironmentInput)
-  .handler(({ data }): Promise<SaveResult<Environment>> =>
-    save((api) => api.renameEnvironment(data.project, data.env, data.name)),
+  .handler(({ data, context }): Promise<SaveResult<Environment>> =>
+    save(context, (api) => api.renameEnvironment(data.project, data.env, data.name)),
   );
 
 interface EnvironmentInput {
@@ -55,8 +55,8 @@ function environmentInput(data: unknown): EnvironmentInput {
 /** Deletes an environment with its targeting, segments and keys; the server refuses while a key is not revoked. */
 export const deleteEnvironment = createServerFn({ method: "POST" })
   .validator(environmentInput)
-  .handler(({ data }): Promise<MutationResult> =>
-    mutate((api) => api.deleteEnvironment(data.project, data.env)),
+  .handler(({ data, context }): Promise<MutationResult> =>
+    mutate(context, (api) => api.deleteEnvironment(data.project, data.env)),
   );
 
 interface SecureModeInput {
@@ -73,8 +73,8 @@ function secureModeInput(data: unknown): SecureModeInput {
 /** Turns secure mode on or off. The server refuses on while the environment has no signing key. */
 export const setSecureMode = createServerFn({ method: "POST" })
   .validator(secureModeInput)
-  .handler(({ data }): Promise<MutationResult> =>
-    mutate(async (api) => {
+  .handler(({ data, context }): Promise<MutationResult> =>
+    mutate(context, async (api) => {
       await api.setSecureMode(data.project, data.env, data.secureMode);
     }),
   );
@@ -85,6 +85,6 @@ export const setSecureMode = createServerFn({ method: "POST" })
  */
 export const createSigningKey = createServerFn({ method: "POST" })
   .validator(environmentInput)
-  .handler(({ data }): Promise<SaveResult<SigningKey>> =>
-    save((api) => api.createSigningKey(data.project, data.env)),
+  .handler(({ data, context }): Promise<SaveResult<SigningKey>> =>
+    save(context, (api) => api.createSigningKey(data.project, data.env)),
   );

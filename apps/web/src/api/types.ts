@@ -90,11 +90,13 @@ export interface Usage {
 }
 
 /** Why the server could not be used: each has its own page copy. */
-export type FailureKind = "unconfigured" | "unreachable" | "unauthorized" | "error";
+export type FailureKind = "unconfigured" | "unreachable" | "unauthorized" | "forbidden" | "error";
 
 export interface Failure {
   kind: FailureKind;
   message: string;
+  /** Set when the dashboard signs users in through OIDC, so the help names those variables. */
+  signIn?: "oidc";
 }
 
 export type Loaded =

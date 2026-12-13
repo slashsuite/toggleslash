@@ -13,16 +13,29 @@ export interface Connection {
   token: string;
   /** A Cloudflare Access service token, sent beside the bearer when the admin API sits behind Access. */
   access?: { clientId: string; clientSecret: string };
+  /** `token` is a signed-in user's session (OIDC mode), not the admin token. */
+  session?: boolean;
+}
+
+/**
+ * The server refused a user's session token (a 401 in OIDC mode): the session ended or was revoked. Not a
+ * failure a page shows: `requireSession` turns it into a cleared cookie and a trip to sign-in.
+ */
+export class SessionEnded extends Error {
+  constructor() {
+    super("The session ended.");
+    this.name = "SessionEnded";
+  }
 }
 
 /** A call that did not give the dashboard what it needed. `kind` picks the page; `message` never has the token. */
 export class ApiFailure extends Error {
-  readonly kind: "unreachable" | "unauthorized" | "error";
+  readonly kind: "unreachable" | "unauthorized" | "forbidden" | "error";
   readonly status: number | undefined;
   /** The server's own message without its code (`rules[0].clauses must...`): what a field-level error is read from. */
   readonly detail: string | undefined;
   constructor(
-    kind: "unreachable" | "unauthorized" | "error",
+    kind: "unreachable" | "unauthorized" | "forbidden" | "error",
     message: string,
     status?: number,
     detail?: string,
@@ -43,7 +56,9 @@ export function apiPath(...segments: string[]): string {
 }
 
 /** The server's `{ "error": { "code", "message" } }`, or nothing when the body is not that. */
-function errorParts(text: string): { code: string | undefined; message: string } | undefined {
+export function errorParts(
+  text: string,
+): { code: string | undefined; message: string } | undefined {
   try {
     const parsed: unknown = JSON.parse(text);
     const error = isRecord(parsed) ? parsed["error"] : undefined;
@@ -69,6 +84,7 @@ function errorDetail(text: string): string | undefined {
 interface Answer {
   status: number;
   text: string;
+  retryAfter: string | null;
 }
 
 interface Outgoing {
@@ -102,7 +118,11 @@ async function send(
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    return { status: response.status, text: await response.text() };
+    return {
+      status: response.status,
+      text: await response.text(),
+      retryAfter: response.headers.get("retry-after"),
+    };
   } catch (error) {
     const why = error instanceof Error ? error.message : "unknown error";
     throw new ApiFailure("unreachable", `Could not reach ${connection.url}: ${why}`);
@@ -134,8 +154,39 @@ function refusal(status: number, behindAccess: boolean): ApiFailure | undefined 
   return undefined;
 }
 
+/** A Retry-After header in whole seconds, or undefined when there is none or it is a date. */
+export function retryAfterSeconds(header: string | null): number | undefined {
+  return header !== null && /^\d{1,6}$/.test(header) ? Number(header) : undefined;
+}
+
+/** The text a 429 shows: how long the server asks to wait, when it says. */
+function tooManyFailures(retryAfter: string | null): string {
+  const seconds = retryAfterSeconds(retryAfter);
+  return seconds === undefined
+    ? "Too many failed sign-ins. Try again later."
+    : `Too many failed sign-ins. Try again in ${seconds} seconds.`;
+}
+
+/**
+ * A user's session (OIDC mode) is refused differently from the admin token: a 401 ends the session, a 403
+ * with the server's JSON error is the user's role saying no, and a 429 is the per-IP lockout.
+ */
+function sessionRefusal({ status, text, retryAfter }: Answer): Error | undefined {
+  if (status === 401) return new SessionEnded();
+  if (status === 403) {
+    const parts = errorParts(text);
+    if (parts !== undefined)
+      return new ApiFailure("forbidden", parts.message, status, parts.message);
+  }
+  if (status === 429) return new ApiFailure("error", tooManyFailures(retryAfter), status);
+  return undefined;
+}
+
 /** Throws the failure a non-2xx answer stands for. */
-function check({ status, text }: Answer, behindAccess: boolean): void {
+function check(answer: Answer, behindAccess: boolean, session: boolean): void {
+  const { status, text } = answer;
+  const forSession = session ? sessionRefusal(answer) : undefined;
+  if (forSession !== undefined) throw forSession;
   const refused = refusal(status, behindAccess);
   if (refused !== undefined) throw refused;
   const detail = errorDetail(text);
@@ -173,7 +224,7 @@ export async function list(call: Call, path: string): Promise<Json[]> {
 export function makeCall(connection: Connection, doFetch: Fetch): Call {
   return async (method, path, body) => {
     const answer = await send(connection, doFetch, { method, path, body });
-    check(answer, connection.access !== undefined);
+    check(answer, connection.access !== undefined, connection.session === true);
     return parseBody(answer);
   };
 }

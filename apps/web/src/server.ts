@@ -17,8 +17,8 @@ export default {
   fetch: (request: Request): Promise<Response> => {
     const nonce = createNonce();
     return withSecurityHeaders(nonce, () =>
-      gate(request, authSecrets(), Date.now(), (context) =>
-        handler.fetch(request, { context: { ...context, nonce } }),
+      gate(request, authSecrets(), Date.now(), (context, rendered) =>
+        handler.fetch(rendered ?? request, { context: { ...context, nonce } }),
       ),
     );
   },

@@ -6,8 +6,9 @@ import {
   ErrorPage,
   Select,
   Tabs,
+  Text,
 } from "@hackcove/ui-react";
-import { useHydrated } from "@tanstack/react-router";
+import { useHydrated, useRouteContext } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { signOut } from "#/api/session";
 import type { Environment, Failure, Project } from "#/api/types";
@@ -17,6 +18,7 @@ const FAILURE_TITLES: Record<Failure["kind"], string> = {
   unreachable: "The ToggleSlash server is not reachable",
   unconfigured: "The dashboard is not configured",
   unauthorized: "The admin API refused the dashboard",
+  forbidden: "Not allowed",
   error: "The server could not answer",
 };
 
@@ -27,14 +29,27 @@ const FAILURE_HELP: Record<Failure["kind"], string> = {
     "The dashboard reads the server's address and the admin token from its environment, and behind Cloudflare Access both TOGGLESLASH_ACCESS_CLIENT_ID and TOGGLESLASH_ACCESS_CLIENT_SECRET. Set them, then try again.",
   unauthorized:
     "The admin API answered, but not to these credentials. Check TOGGLESLASH_ADMIN_TOKEN against the token the server was started with and, behind Cloudflare Access, TOGGLESLASH_ACCESS_CLIENT_ID and TOGGLESLASH_ACCESS_CLIENT_SECRET against the Access service token.",
+  // The server's own message is the help: it says which role the action needs.
+  forbidden: "",
   error: "The server answered with an error. Try again; if it persists, look at the server's log.",
 };
 
+/** OIDC mode: each call carries the user's session, so the admin token plays no part. */
+const OIDC_UNCONFIGURED_HELP =
+  "The dashboard reads the server's address from TOGGLESLASH_API_URL, the issuer and client from TOGGLESLASH_OIDC_ISSUER and TOGGLESLASH_OIDC_CLIENT_ID, and behind Cloudflare Access both TOGGLESLASH_ACCESS_CLIENT_ID and TOGGLESLASH_ACCESS_CLIENT_SECRET. Set them, then try again.";
+
+function helpOf(failure: Failure): string {
+  if (failure.kind === "forbidden") return failure.message;
+  if (failure.kind === "unconfigured" && failure.signIn === "oidc") return OIDC_UNCONFIGURED_HELP;
+  return FAILURE_HELP[failure.kind];
+}
+
 /** The page every route shows when the server cannot be used. */
 export function ServerDown({ failure, onRetry }: { failure: Failure; onRetry: () => void }) {
+  const detail = failure.kind === "forbidden" ? {} : { detail: failure.message };
   return (
-    <ErrorPage title={FAILURE_TITLES[failure.kind]} detail={failure.message} onRetry={onRetry}>
-      {FAILURE_HELP[failure.kind]}
+    <ErrorPage title={FAILURE_TITLES[failure.kind]} {...detail} onRetry={onRetry}>
+      {helpOf(failure)}
     </ErrorPage>
   );
 }
@@ -155,6 +170,19 @@ async function leave(): Promise<void> {
   window.location.assign("/sign-in");
 }
 
+/** The signed-in user's email (OIDC mode), which the root route reads into its context. */
+function SignedInAs() {
+  const context: unknown = useRouteContext({ strict: false });
+  const email: unknown =
+    typeof context === "object" && context !== null ? Reflect.get(context, "signedInEmail") : null;
+  if (typeof email !== "string" || email === "") return null;
+  return (
+    <Text as="span" tone="muted">
+      {email}
+    </Text>
+  );
+}
+
 function SignOut() {
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
@@ -187,6 +215,7 @@ export function Shell({ controls, children, ...nav }: ShellProps) {
       menuControls={
         <>
           {controls}
+          <SignedInAs />
           <SignOut />
         </>
       }

@@ -780,7 +780,9 @@
           "dashboard:/sign-in",
           "path:apps/web/src/api/auth.server.ts",
           "path:apps/web/src/api/session-middleware.ts",
+          "path:apps/web/src/api/oidc.server.ts",
           "test:apps/web/e2e/sign-in.spec.ts",
+          "test:apps/web/e2e/oidc-session.spec.ts",
           "doc:docs/self-hosting.md"
         ]
       },
@@ -839,7 +841,7 @@
           "api:/api/v1/sessions/current",
           "doc:docs/self-hosting.md"
         ],
-        "note": "Server only: an OIDC ID token from one configured issuer signs in a user the root token added, to a 12 hour session. No SAML, no SCIM and no groups; the dashboard does not sign in with it yet."
+        "note": "Server only: an OIDC ID token from one configured issuer signs in a user the root token added, to a 12 hour session. The dashboard signs in through the same issuer with the code flow and PKCE. No SAML, no SCIM and no groups."
       },
       "competitors": {
         "launchdarkly": "yes",

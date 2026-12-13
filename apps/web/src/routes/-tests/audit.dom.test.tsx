@@ -28,3 +28,29 @@ test("says when nothing matches the filters", async () => {
     flag: "no-such-flag",
   });
 });
+
+test("shows a signed-in user's actor as the server records it", async () => {
+  vi.mocked(loadAudit).mockResolvedValue({
+    ...scope(null),
+    filters: { flag: "", environment: "", since: "" },
+    cursor: null,
+    page: {
+      events: [
+        {
+          id: 9,
+          at: "2026-11-04T10:00:00Z",
+          actor: "user:ada@example.test",
+          entityType: "flag",
+          entityId: "checkout-v2",
+          action: "flag.created",
+          environment: null,
+          flag: "checkout-v2",
+        },
+      ],
+      nextCursor: null,
+    },
+  });
+  await render({ route: Route, path: "/audit" }, { url: "/audit?project=shop" });
+  const trail = screen.getByRole("list", { name: "Audit trail" });
+  expect(trail.textContent).toContain("user:ada@example.test");
+});

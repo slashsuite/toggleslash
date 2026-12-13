@@ -9,5 +9,8 @@ declare namespace Cloudflare {
     TOGGLESLASH_SESSION_SECRET?: string;
     TOGGLESLASH_ACCESS_CLIENT_ID?: string;
     TOGGLESLASH_ACCESS_CLIENT_SECRET?: string;
+    TOGGLESLASH_OIDC_ISSUER?: string;
+    TOGGLESLASH_OIDC_CLIENT_ID?: string;
+    TOGGLESLASH_OIDC_CLIENT_SECRET?: string;
   }
 }

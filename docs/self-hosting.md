@@ -210,6 +210,37 @@ guessing), and a rate limit you add yourself. When you route the dashboard publi
 [Cloudflare rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) on `POST`
 requests to the path `/sign-in`. It is an operator step, done in the Cloudflare dashboard.
 
+### Sign in with OIDC instead
+
+The dashboard can sign people in through your OIDC provider in place of the one operator password. Each
+person then works as themselves, with the role the server gave them on each project. Set these three on
+the Worker:
+
+| Variable | Meaning |
+| --- | --- |
+| `TOGGLESLASH_OIDC_ISSUER` | the issuer URL, the same one the server has; https, or http on a loopback host only |
+| `TOGGLESLASH_OIDC_CLIENT_ID` | the dashboard's client id at the provider |
+| `TOGGLESLASH_OIDC_CLIENT_SECRET` | optional: the client secret, for a confidential client |
+
+With the issuer and the client id both set, OIDC mode is on. With either unset, the password sign-in
+above works as before.
+
+- At the provider, make a client for the code flow with PKCE, with the redirect URI
+  `<the dashboard's origin>/auth/callback`.
+- On the server, `TOGGLESLASH_OIDC_AUDIENCE` must equal the Worker's client id, and the issuer must be the
+  same. The server must still have `TOGGLESLASH_ADMIN_TOKEN`: without it, it answers sign-in with 503.
+- Add each person with `toggleslash users add` and give them a role with `toggleslash users grant`. A
+  person with no account gets "no access" after the provider signs them in.
+- In OIDC mode the Worker no longer needs `TOGGLESLASH_OPERATOR_PASSWORD` or
+  `TOGGLESLASH_ADMIN_TOKEN`, and never reads the admin token: each admin call carries the signed-in
+  person's own session token. `TOGGLESLASH_SESSION_SECRET` is still required: it encrypts the session
+  cookie, which holds that token and never shows it to the browser. The password form is gone and
+  `POST /sign-in` answers 404.
+- A session ends when the server ends it (12 hours, sign-out, or the user removed). The next page load
+  then goes to sign-in, and the next call from an open page answers 401.
+- The server's per-IP rate limit sees the Worker's address for every person, so failed sign-ins of
+  all users count against one limit. When it trips, the page says how many seconds to wait.
+
 ## Limits
 
 **Run exactly one server process on a database file.** The server is built for it, and the current

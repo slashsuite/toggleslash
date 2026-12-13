@@ -9,6 +9,7 @@ import {
   apiPath,
   list,
   makeCall,
+  SessionEnded,
   type Connection,
   type Fetch,
   type Call,
@@ -18,7 +19,7 @@ import { createEnvironmentApi, toEnvironment } from "./environments.server.ts";
 import { createOperatorApi } from "./operator.server.ts";
 import type { Environment, FlagRow, NewFlag, Project } from "./types.ts";
 
-export { ApiFailure, apiPath };
+export { ApiFailure, apiPath, SessionEnded };
 export type { Connection, Fetch };
 export type { FlagPatch } from "./detail.server.ts";
 
@@ -83,6 +84,11 @@ export function createAdminApi(connection: Connection, doFetch: Fetch) {
         key: str(p["key"]),
         name: str(p["name"], str(p["key"])),
       }));
+    },
+
+    /** Ends the user session that makes this call (OIDC mode). */
+    async endSession(): Promise<void> {
+      await call("DELETE", apiPath("sessions", "current"));
     },
 
     async environments(project: string): Promise<Environment[]> {
