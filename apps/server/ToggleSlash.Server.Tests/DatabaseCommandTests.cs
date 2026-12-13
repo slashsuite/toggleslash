@@ -231,6 +231,86 @@ public sealed class DatabaseCommandTests : IDisposable
         Assert.Contains("29991231000000_FromALaterBuild", verify.Output);
     }
 
+    /// <summary>The files in a directory and their bytes, to show a command changed nothing there.</summary>
+    private static Dictionary<string, string> Snapshot(string directory) =>
+        Directory.GetFiles(directory).ToDictionary(file => Path.GetFileName(file), file => Convert.ToHexString(File.ReadAllBytes(file)));
+
+    /// <summary>A directory the test process cannot write to, as a read-only mount is to the container's user.</summary>
+    private static void ReadOnly(string directory)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        }
+    }
+
+    private static void Writable(string directory)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
+    public void Verify_passes_a_cold_copy_in_wal_mode_on_a_read_only_mount_and_writes_nothing_there()
+    {
+        // A cold backup is the server's own file, so its header says WAL. SQLite reads such a file only where it can
+        // make a -shm beside it, which a read-only mount refuses.
+        Migrated();
+        SqliteConnection.ClearAllPools();
+        var cold = Directory.CreateDirectory(Out("cold")).FullName;
+        File.Copy(source.Path, Path.Combine(cold, "toggleslash.db"));
+        var before = Snapshot(cold);
+        ReadOnly(cold);
+        try
+        {
+            var verify = Verify(Path.Combine(cold, "toggleslash.db"));
+
+            Assert.True(verify.Code == 0, verify.Output);
+            Assert.Equal($"ok {LatestMigration(source.Path)}{Environment.NewLine}", verify.Output);
+            Assert.Equal(before, Snapshot(cold));
+        }
+        finally
+        {
+            Writable(cold);
+        }
+    }
+
+    [Fact]
+    public void Verify_reads_the_wal_beside_a_cold_copy_taken_after_an_unclean_stop()
+    {
+        Migrated();
+        SqliteConnection.ClearAllPools();
+        var live = Directory.CreateDirectory(Out("live")).FullName;
+        var cold = Directory.CreateDirectory(Out("cold")).FullName;
+        File.Copy(source.Path, Path.Combine(live, "toggleslash.db"));
+        using (var writer = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Path.Combine(live, "toggleslash.db"), Pooling = false }.ToString()))
+        {
+            writer.Open();
+            using var command = writer.CreateCommand();
+            // The row stays in the -wal only, as it does when the server is killed before a checkpoint.
+            command.CommandText = "PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; INSERT INTO __EFMigrationsHistory (MigrationId, ProductVersion) VALUES ('29991231000000_OnlyInTheWal', '10.0.15')";
+            command.ExecuteNonQuery();
+            File.Copy(Path.Combine(live, "toggleslash.db"), Path.Combine(cold, "toggleslash.db"));
+            File.Copy(Path.Combine(live, "toggleslash.db-wal"), Path.Combine(cold, "toggleslash.db-wal"));
+        }
+        var before = Snapshot(cold);
+        ReadOnly(cold);
+        try
+        {
+            var verify = Verify(Path.Combine(cold, "toggleslash.db"));
+
+            Assert.Equal(1, verify.Code);
+            Assert.Contains("29991231000000_OnlyInTheWal", verify.Output);
+            Assert.Equal(before, Snapshot(cold));
+        }
+        finally
+        {
+            Writable(cold);
+        }
+    }
+
     [Fact]
     public void Verify_fails_a_missing_file()
     {
