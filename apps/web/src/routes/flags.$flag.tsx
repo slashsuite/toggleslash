@@ -1,10 +1,12 @@
-import { Breadcrumbs, Callout, PageHeader, Stack, Text } from "@hackcove/ui-react";
+import { Breadcrumbs, Callout, PageHeader, Section, Stack, Text } from "@hackcove/ui-react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { loadFlagDetail } from "#/api/dashboard";
+import { canEdit, useRole } from "#/api/grants";
 import type { DetailLoaded } from "#/api/types";
 import { History, UsagePanel } from "#/components/Activity";
-import { MetaForm } from "#/components/MetaForm";
+import { ConfigSummary } from "#/components/ConfigSummary";
+import { MetaDetails, MetaForm } from "#/components/MetaForm";
 import { appHref } from "#/components/href";
 import { StagePill } from "#/components/StagePill";
 import { ServerDown, Shell, Switchers } from "#/components/Shell";
@@ -61,7 +63,15 @@ function Header({ loaded, search }: { loaded: Ready; search: Search }) {
 
 type Reload = (next: Notice | null) => Promise<void>;
 
-function Targeting({ loaded, reload }: { loaded: Ready; reload: Reload }) {
+function Targeting({
+  loaded,
+  reload,
+  editable,
+}: {
+  loaded: Ready;
+  reload: Reload;
+  editable: boolean;
+}) {
   const { project, environment, flag, config: latest, siblings } = loaded;
   // After a 409 the editor stays on the config it read: its draft and its version. A later reload of
   // this page's data (a details save) must neither wipe the typing nor let the old draft save over the newer one.
@@ -84,6 +94,13 @@ function Targeting({ loaded, reload }: { loaded: Ready; reload: Reload }) {
       </Callout>
     );
   }
+  if (!editable) {
+    return (
+      <Section title={`Targeting in ${environment.name}`}>
+        <ConfigSummary config={config} variations={flag.variations} tense="now" />
+      </Section>
+    );
+  }
   return (
     <TargetingEditor
       // A new version (saved here or by someone else) or environment starts a fresh draft.
@@ -103,6 +120,8 @@ function Body({ loaded, search }: { loaded: Ready; search: Search }) {
   const router = useRouter();
   const [notice, setNotice] = useState<Notice | null>(null);
   const { project, environment, flag, history, usage } = loaded;
+  // A viewer reads the details and the targeting as text; an editor and an admin edit them.
+  const editable = canEdit(useRole(project.key));
 
   async function reload(next: Notice | null) {
     setNotice(next);
@@ -120,14 +139,18 @@ function Body({ loaded, search }: { loaded: Ready; search: Search }) {
           </Callout>
         </div>
       )}
-      <MetaForm
-        // A saved or reloaded flag starts a fresh form.
-        key={JSON.stringify(flag)}
-        project={project}
-        flag={flag}
-        onSaved={() => reload({ title: "Details saved", text: "The flag's details were saved." })}
-      />
-      <Targeting key={flag.key} loaded={loaded} reload={reload} />
+      {editable ? (
+        <MetaForm
+          // A saved or reloaded flag starts a fresh form.
+          key={JSON.stringify(flag)}
+          project={project}
+          flag={flag}
+          onSaved={() => reload({ title: "Details saved", text: "The flag's details were saved." })}
+        />
+      ) : (
+        <MetaDetails flag={flag} />
+      )}
+      <Targeting key={flag.key} loaded={loaded} reload={reload} editable={editable} />
       <History events={history} />
       <UsagePanel usage={usage} flag={flag} environment={environment?.key ?? null} />
     </Stack>

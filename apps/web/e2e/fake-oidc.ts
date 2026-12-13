@@ -11,9 +11,30 @@ import { text as readText } from "node:stream/consumers";
 const E2E_USER_TOKEN = "e2e-user-session-token-51d9";
 export const E2E_USER_EMAIL = "ada@example.test";
 
-const state = { ended: false, refused: 0, nonces: new Map<string, string>() };
+type Role = "viewer" | "editor" | "admin";
+const ROLES = new Set<string>(["viewer", "editor", "admin"]);
+const isRole = (role: string): role is Role => ROLES.has(role);
+
+/** `role` is the signed-in user's role on every project; `POST /__role?role=` sets it, and a reset makes it admin. */
+const state = {
+  ended: false,
+  refused: 0,
+  nonces: new Map<string, string>(),
+  role: "admin" as Role,
+};
+
+/** `GET /api/v1/sessions/current`, as the server answers it: the user and one grant per project, all at one role. */
+export function currentSession(projects: string[]) {
+  return {
+    email: E2E_USER_EMAIL,
+    displayName: null,
+    grants: projects.map((project) => ({ project, role: state.role })),
+    expiresAt: new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
+  };
+}
 
 export function resetOidc(): void {
+  state.role = "admin";
   state.ended = false;
   state.refused = 0;
   state.nonces.clear();
@@ -60,13 +81,23 @@ async function token(req: IncomingMessage, res: ServerResponse) {
   return send(res, 200, { id_token: `${base64url({ alg: "none" })}.${base64url(claims)}.x` });
 }
 
+/** Sets the role the user has on every project, for the tests that follow. */
+function setRole(res: ServerResponse, role: string) {
+  if (!isRole(role)) {
+    send(res, 400, { error: "role is viewer, editor or admin" });
+    return;
+  }
+  state.role = role;
+  send(res, 200, { role: state.role });
+}
+
 /** Answers an OIDC or session route and says so, or answers nothing and returns false. */
 export async function onOidc(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
 ): Promise<boolean> {
-  const route = `${req.method ?? "GET"} ${url.pathname}`;
+  const route = `${req.method} ${url.pathname}`;
   const issuer = `http://${req.headers.host ?? ""}`;
   if (route === "GET /.well-known/openid-configuration") {
     send(res, 200, {
@@ -90,6 +121,8 @@ export async function onOidc(
   } else if (route === "POST /__end-sessions") {
     state.ended = true;
     send(res, 200, { ok: true });
+  } else if (route === "POST /__role") {
+    setRole(res, url.searchParams.get("role") ?? "");
   } else if (route === "GET /__refused") {
     send(res, 200, { refused: state.refused });
   } else {

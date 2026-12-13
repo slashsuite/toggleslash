@@ -6,7 +6,29 @@
 import type { Session } from "./auth.server.ts";
 import { ApiFailure, SessionEnded, type AdminApi } from "./client.server.ts";
 import { adminApi } from "./env.server.ts";
+import { degradedAccess, PASSWORD_ACCESS, type Access } from "./grants.ts";
 import type { Failure, MutationResult, SaveResult } from "./types.ts";
+
+/**
+ * The signed-in person's email and role per project. With the operator password it makes no call: admin on
+ * every project. In OIDC mode it reads `GET /api/v1/sessions/current`; a 401 ends the session (requireSession
+ * sends it to sign-in), and any other failure answers viewer everywhere, which the shell says.
+ */
+export async function accessOf(
+  session: Session | undefined,
+  connect: typeof adminApi = adminApi,
+): Promise<Access> {
+  if (session?.mode !== "oidc") return PASSWORD_ACCESS;
+  const made = connect(session);
+  if (!made.ok) return degradedAccess(session.email);
+  try {
+    const read = await made.api.currentSession();
+    return { email: session.email, grants: read.grants, degraded: false };
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    return degradedAccess(session.email);
+  }
+}
 
 /**
  * The session `requireSession` put in a handler's context. TanStack Start does not type the context of

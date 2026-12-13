@@ -1,6 +1,6 @@
 # ToggleSlash facts
 
-Checked against main at bd45fe9 on 2026-12-13.
+Checked against main at 6470d74 on 2026-12-13.
 
 ## What it is
 ToggleSlash is a feature flag service you run yourself: it decides which users see which version of a feature, and you change those decisions from a command line or a web dashboard while the application runs. It is early (alpha), and its npm packages are at version 0.2.0.
@@ -25,7 +25,7 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `sdk-keys`: server and client SDK keys are made per environment and stored only as a hash and a prefix.
 - `scoped-tokens`: API tokens can be limited to one project and to read or write, and always expire.
 - `server-sign-in`: the server can sign people in with an OIDC provider you configure, to a session of 12 hours; only a person the admin added by email, with a role on a project, gets one.
-- `project-roles`: each signed-in user has one role per project (viewer, editor or admin), set through the admin API; managing SDK keys and environments needs admin. The dashboard does not use users or roles yet.
+- `project-roles`: each signed-in user has one role per project (viewer, editor or admin), set through the admin API; managing SDK keys and environments needs admin. In the dashboard each person sees only the controls their role allows.
 - `cli-users`: the CLI adds, lists and removes users and grants or removes their project roles (`toggleslash users`), with the root admin token.
 - `secure-mode`: in an environment with secure mode on, a browser can evaluate flags only for a context the application's own server signed.
 - `client-visibility`: a client key (used in browsers) sees only flags marked visible to client keys; a new flag is hidden until marked.
@@ -33,7 +33,7 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `rate-limits`: the server limits requests per key and per IP address in memory, and sets security headers, a body size limit and request timeouts.
 - `cli`: the `toggleslash` command manages projects, environments, flags and their targeting, segments, SDK keys and scoped tokens over the admin API, and has `diagnose`, `runtime` and `rulesets` commands.
 - `dashboard`: a web dashboard lists, searches, creates, toggles and archives flags, edits targeting, shows each flag's history and usage, and has pages for environments, SDK keys, segments, the audit trail and the flags as they were under a past ruleset hash.
-- `dashboard-sign-in`: the dashboard signs in one operator with a password, or, with an OIDC issuer configured, each person the admin added through that issuer, working with their own role per project.
+- `dashboard-sign-in`: the dashboard signs in one operator with a password, or, with an OIDC issuer configured, each person the admin added through that issuer, working with their own role per project: each OIDC user sees only the controls their role on that project allows.
 - `typescript-server-sdk`: the TypeScript server SDK keeps a copy of an environment's ruleset current and evaluates flags in the application's own process.
 - `sdk-env-overrides`: every server SDK (TypeScript, and Python, Go, Java, C# and Ruby in `sdks/`) lets a `TGL_FLAG_<KEY>` environment variable pin a flag to a value in that process, read once when the client is made, and the `toggleslash flags variations` command prints the variable for each of a flag's variations.
 - `browser-sdk`: the browser SDK asks the server to evaluate flags for one context, caches the answer and updates it when flags change.
@@ -44,7 +44,6 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `example-app`: an example shop checkout uses the server and browser SDKs, and `bun run stack` starts it with the server, seeded flags and the dashboard on one machine.
 
 ## Planned
-- `user-accounts-in-dashboard`: signing in to the dashboard with the server's users and roles.
 - `approvals`: approvals and required comments before a change goes live.
 - `scheduled-changes`: flag and segment changes scheduled for a later time.
 - `progressive-rollouts`: rollouts that raise the percentage in automatic steps.

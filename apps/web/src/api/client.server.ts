@@ -3,7 +3,7 @@
  * the token it is given, and nothing here is imported by a route component. The `.server.ts` name
  * makes TanStack Start's import protection fail the build if a client module ever imports it.
  */
-import { lifecycleOf, str, strings, type Json } from "./json.ts";
+import { isRecord, lifecycleOf, str, strings, type Json } from "./json.ts";
 import {
   ApiFailure,
   apiPath,
@@ -18,6 +18,11 @@ import { createDetailApi } from "./detail.server.ts";
 import { createEnvironmentApi, toEnvironment } from "./environments.server.ts";
 import { createOperatorApi } from "./operator.server.ts";
 import type { Environment, FlagRow, NewFlag, Project } from "./types.ts";
+import type { Role } from "./grants.ts";
+
+function roleOf(raw: unknown): Role {
+  return raw === "admin" || raw === "editor" ? raw : "viewer";
+}
 
 export { ApiFailure, apiPath, SessionEnded };
 export type { Connection, Fetch };
@@ -84,6 +89,16 @@ export function createAdminApi(connection: Connection, doFetch: Fetch) {
         key: str(p["key"]),
         name: str(p["name"], str(p["key"])),
       }));
+    },
+
+    /** The user session that makes this call (OIDC mode): its email and its role per project. */
+    async currentSession(): Promise<{ email: string; grants: Record<string, Role> }> {
+      const body = await call("GET", apiPath("sessions", "current"));
+      if (!isRecord(body)) throw new ApiFailure("error", "The server's answer was not a session.");
+      const raws = Array.isArray(body["grants"]) ? body["grants"].filter(isRecord) : [];
+      const grants: Record<string, Role> = {};
+      for (const grant of raws) grants[str(grant["project"])] = roleOf(grant["role"]);
+      return { email: str(body["email"]), grants };
     },
 
     /** Ends the user session that makes this call (OIDC mode). */
