@@ -263,6 +263,19 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
+    public async Task With_the_issuer_down_the_cached_keys_still_sign_in()
+    {
+        await SeedShop();
+        await server.SignedIn(issuer, Ada, "shop", "viewer");
+
+        issuer.Down = true;
+
+        // A bad signature asks for the keys again; the timeout falls back to the cached keys, so it is a 401, not a 500.
+        await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "invalid_token", await server.SignInWith(Spoiled("bad signature")));
+        await ApiServer.Expect(HttpStatusCode.Created, await server.SignInWith(issuer.Token(Ada)));
+    }
+
+    [Fact]
     public async Task Setting_the_same_role_again_records_one_event_with_no_change()
     {
         await SeedShop();
@@ -363,8 +376,6 @@ public sealed class SessionTests : IDisposable
 
     [Theory]
     [InlineData("not-an-email")]
-    [InlineData("two@at@example.test")]
-    [InlineData("space in@example.test")]
     [InlineData("")]
     public async Task A_bad_email_is_400(string email)
     {

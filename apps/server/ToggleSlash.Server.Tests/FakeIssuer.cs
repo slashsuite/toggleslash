@@ -30,6 +30,9 @@ public sealed class FakeIssuer : IDisposable
         keyId = "fake-issuer-key-2";
     }
 
+    /// <summary>While set, every fetch times out, as from an issuer that is down.</summary>
+    public bool Down { get; set; }
+
     /// <summary>Turns OIDC on for a server and points it at this issuer.</summary>
     public void Configure(IWebHostBuilder builder)
     {
@@ -86,6 +89,11 @@ public sealed class FakeIssuer : IDisposable
     {
         public Task<string> GetDocumentAsync(string address, CancellationToken cancel)
         {
+            if (issuer.Down)
+            {
+                // What HttpClient throws when its timeout runs out.
+                throw new TaskCanceledException("The fake issuer is down.");
+            }
             return Task.FromResult(address switch
             {
                 Issuer + "/.well-known/openid-configuration" => JsonSerializer.Serialize(new Dictionary<string, object>

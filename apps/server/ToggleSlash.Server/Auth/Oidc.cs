@@ -32,7 +32,7 @@ public sealed class OidcVerifier : IDisposable
     private readonly JsonWebTokenHandler handler = new();
     private readonly SemaphoreSlim fetching = new(1, 1);
     private OpenIdConnectConfiguration? cached;
-    private DateTime cachedAt;
+    private DateTime nextFetch;
     private DateTime lastRefetch = DateTime.MinValue;
 
     public OidcVerifier(IConfiguration configuration, IDocumentRetriever retriever)
@@ -93,7 +93,8 @@ public sealed class OidcVerifier : IDisposable
     /// <summary>
     /// The cached discovery document and keys, fetched when there are none or they are older than 12 hours. With
     /// <paramref name="refetch"/>, fetched again now unless that was done in the last 5 minutes, so a stream of bad
-    /// signatures cannot make the server hammer the issuer. A failed fetch keeps the cached copy when there is one.
+    /// signatures cannot make the server hammer the issuer. A failed fetch keeps the cached copy when there is one, and
+    /// is not tried again for 5 minutes, so sign-ins do not queue behind an issuer that is down.
     /// </summary>
     private async Task<OpenIdConnectConfiguration> Configuration(bool refetch, CancellationToken cancellation)
     {
@@ -101,7 +102,7 @@ public sealed class OidcVerifier : IDisposable
         try
         {
             var now = DateTime.UtcNow;
-            var due = cached is null || now - cachedAt >= KeepFor;
+            var due = cached is null || now >= nextFetch;
             if (refetch && !due)
             {
                 if (now - lastRefetch < RefetchAtMostEvery)
@@ -119,14 +120,16 @@ public sealed class OidcVerifier : IDisposable
             try
             {
                 cached = await OpenIdConnectConfigurationRetriever.GetAsync(discovery!, retriever, cancellation);
-                cachedAt = now;
+                nextFetch = now + KeepFor;
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            // A timeout is a TaskCanceledException too: only the caller's own cancellation goes up as it is.
+            catch (Exception exception) when (!cancellation.IsCancellationRequested)
             {
                 if (cached is null)
                 {
                     throw new OidcUnavailableException("The OIDC issuer's discovery document or keys could not be read.", exception);
                 }
+                nextFetch = now + RefetchAtMostEvery;
             }
             return cached;
         }

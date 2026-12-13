@@ -101,7 +101,6 @@ public static class ServerAuth
         services.AddAuthentication(Scheme)
             .AddScheme<AuthenticationSchemeOptions, BearerAuthenticationHandler>(Scheme, null);
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, AdminUnsetResultHandler>();
-        // TryAdd, so a test can put its own issuer's documents in place of the network.
         services.TryAddSingleton<IDocumentRetriever>(new HttpDocumentRetriever { RequireHttps = true });
         services.AddSingleton<OidcVerifier>();
         services.AddAuthorizationBuilder()

@@ -57,7 +57,8 @@ or environments; that is the API's check to make, and the targeting routes make 
 - **Users and sessions (OIDC):** with `TOGGLESLASH_OIDC_ISSUER` (the issuer URL, HTTPS) and `TOGGLESLASH_OIDC_AUDIENCE`
   (the OIDC client id) both set, `POST /api/v1/sessions` takes `{ "idToken" }` and no bearer. The server reads the issuer's
   discovery document and keys (cached for 12 hours, and fetched again, at most once per 5 minutes, when a token's
-  signature does not match them, so a rotated key works on its first use) and checks the token's
+  signature does not match them, so a rotated key works on its first use; if the issuer is down, the cached keys stay in
+  use) and checks the token's
   signature, `iss`, `aud`, `exp` and `email_verified`. It finds the user by issuer and subject; at the first sign-in it finds
   the user the root token added by the verified email, lowercase, and binds the issuer and subject to that row. A token that
   fails a check is 401 `invalid_token` and counts as an auth failure; an unknown email or a user with no grant is 403

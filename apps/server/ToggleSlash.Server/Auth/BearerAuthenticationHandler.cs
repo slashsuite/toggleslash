@@ -122,15 +122,12 @@ public sealed class BearerAuthenticationHandler(
             return AuthenticateResult.Fail("The token is not a live session.");
         }
 
-        var grants = await database.RoleGrants.AsNoTracking()
-            .Where(g => g.UserId == session.UserId)
-            .Join(database.Projects, g => g.ProjectId, p => p.Id, (g, p) => new { p.Key, g.Role })
-            .ToListAsync(Context.RequestAborted);
+        var grants = await SessionEndpoints.GrantsOf(database, session.UserId, Context.RequestAborted);
         database.AuditActor = AuditLog.User(session.Email);
         return Success([
             new Claim(ServerAuth.PrincipalClaim, ServerAuth.UserPrincipal),
             new Claim(ServerAuth.SessionClaim, session.Id.ToString(CultureInfo.InvariantCulture)),
-            .. grants.Select(g => new Claim(ServerAuth.GrantClaim, $"{g.Key} {g.Role}")),
+            .. grants.Select(g => new Claim(ServerAuth.GrantClaim, $"{g.Project} {g.Role}")),
         ]);
     }
 

@@ -58,7 +58,8 @@ public static class UserEndpoints
             .WithName("setGrant")
             .Produces<GrantSummary>()
             .Produces<ApiError>(StatusCodes.Status400BadRequest)
-            .Produces<ApiError>(StatusCodes.Status404NotFound);
+            .Produces<ApiError>(StatusCodes.Status404NotFound)
+            .Produces<ApiError>(StatusCodes.Status409Conflict);
         users.MapDelete("{email}/grants/{project}", RemoveGrant)
             .WithName("removeGrant")
             .Produces(StatusCodes.Status204NoContent)
@@ -164,7 +165,15 @@ public static class UserEndpoints
             // Like every write, a request that changes nothing still records one event, before equal to after.
             database.Record(AuditEntity.RoleGrant, user.Email, AuditAction.Updated, new AuditScope(owner.Key), after, after);
         }
-        await database.SaveChangesAsync(cancellation);
+        try
+        {
+            await database.SaveChangesAsync(cancellation);
+        }
+        catch (DbUpdateException exception) when (Failures.IsUniqueViolation(exception))
+        {
+            // Another request made this grant between the read and the save.
+            return Failures.Conflict($"The grant for \"{user.Email}\" on \"{owner.Key}\" changed at the same time. Send the request again.");
+        }
         return Results.Json(after);
     }
 
