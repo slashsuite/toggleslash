@@ -18,6 +18,7 @@ import {
 import { useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
 import { archiveFlag, toggleFlag } from "#/api/dashboard";
+import { canEdit, useRole } from "#/api/grants";
 import type { Environment, FlagRow, Project } from "#/api/types";
 import { ArchiveDialog } from "./ArchiveDialog";
 import { ArchivedFlags } from "./ArchivedFlags";
@@ -45,9 +46,18 @@ interface RowProps {
   busy: string | null;
   run: Run;
   onArchive: (flag: FlagRow) => void;
+  /** An editor or an admin: a viewer gets the state as text and no archive button. */
+  editable: boolean;
 }
 
-function ToggleCell({ project, environment, flag, busy, run }: Omit<RowProps, "onArchive">) {
+function ToggleCell({
+  project,
+  environment,
+  flag,
+  busy,
+  run,
+  editable,
+}: Omit<RowProps, "onArchive">) {
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
   if (flag.on === null)
@@ -56,6 +66,8 @@ function ToggleCell({ project, environment, flag, busy, run }: Omit<RowProps, "o
         unknown
       </Text>
     );
+  if (!editable)
+    return <Pill tone={flag.on ? "positive" : "neutral"}>{flag.on ? "On" : "Off"}</Pill>;
   return (
     <Button
       variant="outline"
@@ -116,17 +128,19 @@ function FlagRowView(props: RowProps) {
         <ToggleCell {...props} />
       </TableCell>
       <TableCell tone="muted">{flag.lastEvaluated ?? "never"}</TableCell>
-      <TableCell align="end">
-        <Button
-          variant="ghost"
-          tone="danger"
-          aria-label={`Archive ${flag.name}`}
-          disabled={!hydrated || busy !== null}
-          onClick={() => onArchive(flag)}
-        >
-          Archive
-        </Button>
-      </TableCell>
+      {props.editable && (
+        <TableCell align="end">
+          <Button
+            variant="ghost"
+            tone="danger"
+            aria-label={`Archive ${flag.name}`}
+            disabled={!hydrated || busy !== null}
+            onClick={() => onArchive(flag)}
+          >
+            Archive
+          </Button>
+        </TableCell>
+      )}
     </TableRow>
   );
 }
@@ -146,7 +160,7 @@ function FlagTable({ flags, ...row }: TableProps) {
           <TableHeaderCell>Tags</TableHeaderCell>
           <TableHeaderCell>{environment.name}</TableHeaderCell>
           <TableHeaderCell>Last evaluated</TableHeaderCell>
-          <TableHeaderCell label="Actions" />
+          {row.editable && <TableHeaderCell label="Actions" />}
         </TableRow>
       </TableHead>
       <TableBody>
@@ -175,15 +189,13 @@ function Results({ total, query, onCreate, flags, ...row }: ListProps) {
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
   if (total === 0) {
+    const create = (
+      <Button disabled={!hydrated} onClick={onCreate}>
+        Create the first flag
+      </Button>
+    );
     return (
-      <EmptyState
-        title="No flags yet"
-        actions={
-          <Button disabled={!hydrated} onClick={onCreate}>
-            Create the first flag
-          </Button>
-        }
-      >
+      <EmptyState title="No flags yet" {...(row.editable ? { actions: create } : {})}>
         Flags you create in {project.name} appear here, with their state in {environment.name}.
       </EmptyState>
     );
@@ -205,6 +217,7 @@ export function FlagList({ project, environment, flags, archived, onView, onChan
   const { busy, problem, run } = useRunner(onChanged);
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
+  const editable = canEdit(useRole(project.key));
 
   const shown = flags.filter((flag) => matches(flag, query));
 
@@ -214,7 +227,7 @@ export function FlagList({ project, environment, flags, archived, onView, onChan
         title="Flags"
         description={`${project.name} · ${environment.name}`}
         actions={
-          archived ? undefined : (
+          archived || !editable ? undefined : (
             <Button disabled={!hydrated} onClick={() => setCreating(true)}>
               New flag
             </Button>
@@ -242,6 +255,7 @@ export function FlagList({ project, environment, flags, archived, onView, onChan
           query={query}
           busy={busy}
           run={run}
+          editable={editable}
         />
       ) : (
         <Results
@@ -253,6 +267,7 @@ export function FlagList({ project, environment, flags, archived, onView, onChan
           busy={busy}
           run={run}
           onArchive={setArchiving}
+          editable={editable}
           onCreate={() => setCreating(true)}
         />
       )}

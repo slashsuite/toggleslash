@@ -1,4 +1,6 @@
+import { PageHeader, Stack, Text } from "@hackcove/ui-react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { adminProjects } from "#/api/grants";
 import { loadKeys } from "#/api/operator";
 import { KeysPanel } from "#/components/KeysPanel";
 import { NeedsEnvironment } from "#/components/NeedsEnvironment";
@@ -12,7 +14,9 @@ export const Route = createFileRoute("/keys")({
     env: param(raw["env"]),
   }),
   loaderDeps: ({ search }) => ({ project: search.project, env: search.env }),
-  loader: ({ deps }) => loadKeys({ data: deps }),
+  // A viewer or an editor gets no keys call: the server would refuse it, and the page says who may.
+  loader: ({ deps, context }) =>
+    loadKeys({ data: { ...deps, adminOn: adminProjects(context.access) } }),
   component: Keys,
 });
 
@@ -35,6 +39,11 @@ function Keys() {
     >
       {project === null || environment === null ? (
         <NeedsEnvironment project={project} what="SDK keys" />
+      ) : loaded.keys === null ? (
+        <Stack width="full">
+          <PageHeader title="SDK keys" description={`${project.name} · ${environment.name}`} />
+          <Text tone="muted">Only a project admin can see and manage SDK keys.</Text>
+        </Stack>
       ) : (
         <KeysPanel
           // A new project or environment starts with no key on show and no open dialog.

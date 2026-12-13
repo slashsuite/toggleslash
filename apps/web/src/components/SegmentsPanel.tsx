@@ -11,9 +11,11 @@ import {
   TableHead,
   TableHeaderCell,
   TableRow,
+  Text,
 } from "@hackcove/ui-react";
 import { useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
+import { canEdit, useRole } from "#/api/grants";
 import { deleteSegment } from "#/api/operator";
 import type { Environment, KindMembers, Project, Segment } from "#/api/types";
 import { EditSegmentDialog } from "./SegmentEditDialog";
@@ -36,9 +38,12 @@ interface TableProps {
   segments: Segment[];
   onEdit: (segment: Segment) => void;
   onDelete: (segment: Segment) => void;
+  /** An editor or an admin: a viewer gets the table with no buttons. */
+  editable: boolean;
 }
 
-function SegmentTable({ project, environment, segments, onEdit, onDelete }: TableProps) {
+function SegmentTable(props: TableProps) {
+  const { project, environment, segments, onEdit, onDelete, editable } = props;
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
   return (
@@ -49,7 +54,7 @@ function SegmentTable({ project, environment, segments, onEdit, onDelete }: Tabl
           <TableHeaderCell>Included</TableHeaderCell>
           <TableHeaderCell>Excluded</TableHeaderCell>
           <TableHeaderCell>Rules</TableHeaderCell>
-          <TableHeaderCell label="Actions" />
+          {editable && <TableHeaderCell label="Actions" />}
         </TableRow>
       </TableHead>
       <TableBody>
@@ -73,27 +78,29 @@ function SegmentTable({ project, environment, segments, onEdit, onDelete }: Tabl
               )}
             </TableCell>
             <TableCell>{plural(ruleCount(segment.rules) ?? 0, "rule", "rules")}</TableCell>
-            <TableCell align="end">
-              <Cluster gap="xs" wrap={false} justify="end">
-                <Button
-                  variant="outline"
-                  disabled={!hydrated}
-                  aria-label={`Edit ${segment.key}`}
-                  onClick={() => onEdit(segment)}
-                >
-                  Edit
-                </Button>
-                <Button
-                  variant="ghost"
-                  tone="danger"
-                  disabled={!hydrated}
-                  aria-label={`Delete ${segment.key}`}
-                  onClick={() => onDelete(segment)}
-                >
-                  Delete
-                </Button>
-              </Cluster>
-            </TableCell>
+            {editable && (
+              <TableCell align="end">
+                <Cluster gap="xs" wrap={false} justify="end">
+                  <Button
+                    variant="outline"
+                    disabled={!hydrated}
+                    aria-label={`Edit ${segment.key}`}
+                    onClick={() => onEdit(segment)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    tone="danger"
+                    disabled={!hydrated}
+                    aria-label={`Delete ${segment.key}`}
+                    onClick={() => onDelete(segment)}
+                  >
+                    Delete
+                  </Button>
+                </Cluster>
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>
@@ -101,18 +108,28 @@ function SegmentTable({ project, environment, segments, onEdit, onDelete }: Tabl
   );
 }
 
-function NoSegments({ environment, onCreate }: { environment: Environment; onCreate: () => void }) {
+function NoSegments({
+  environment,
+  onCreate,
+}: {
+  environment: Environment;
+  /** `null` for a viewer, who cannot create one. */
+  onCreate: (() => void) | null;
+}) {
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
+  const actions =
+    onCreate === null
+      ? {}
+      : {
+          actions: (
+            <Button disabled={!hydrated} onClick={onCreate}>
+              Create the first segment
+            </Button>
+          ),
+        };
   return (
-    <EmptyState
-      title="No segments yet"
-      actions={
-        <Button disabled={!hydrated} onClick={onCreate}>
-          Create the first segment
-        </Button>
-      }
-    >
+    <EmptyState title="No segments yet" {...actions}>
       A segment is a reusable group of contexts that flag rules can name. None exists in{" "}
       {environment.name} yet.
     </EmptyState>
@@ -134,6 +151,7 @@ export function SegmentsPanel({ project, environment, segments, onChanged }: Pro
   const { busy, problem, run, clear } = useRunner(onChanged);
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
+  const editable = canEdit(useRole(project.key));
 
   /** A new action clears the last failure. */
   function open(action: () => void) {
@@ -155,23 +173,31 @@ export function SegmentsPanel({ project, environment, segments, onChanged }: Pro
         title="Segments"
         description={`${project.name} · ${environment.name}`}
         actions={
-          <Button disabled={!hydrated} onClick={create}>
-            New segment
-          </Button>
+          editable ? (
+            <Button disabled={!hydrated} onClick={create}>
+              New segment
+            </Button>
+          ) : undefined
         }
       />
+      {!editable && (
+        <Text tone="muted">
+          Only an editor or a project admin can create, change or delete a segment.
+        </Text>
+      )}
       {problem !== null && (
         <Callout tone="danger" title="That did not work">
           {problem}
         </Callout>
       )}
       {segments.length === 0 ? (
-        <NoSegments environment={environment} onCreate={create} />
+        <NoSegments environment={environment} onCreate={editable ? create : null} />
       ) : (
         <SegmentTable
           project={project}
           environment={environment}
           segments={segments}
+          editable={editable}
           onEdit={(segment) => open(() => setEditing(segment))}
           onDelete={(segment) => open(() => setDeleting(segment))}
         />

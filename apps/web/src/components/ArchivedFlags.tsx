@@ -55,9 +55,11 @@ interface RowProps {
   busy: string | null;
   run: Run;
   onDelete: (flag: FlagRow) => void;
+  /** An editor or an admin; a viewer gets the list with no restore and no delete. */
+  editable: boolean;
 }
 
-function ArchivedRow({ project, environment, flag, busy, run, onDelete }: RowProps) {
+function ArchivedRow({ project, environment, flag, busy, run, onDelete, editable }: RowProps) {
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
   return (
@@ -82,31 +84,33 @@ function ArchivedRow({ project, environment, flag, busy, run, onDelete }: RowPro
           ))}
         </Cluster>
       </TableCell>
-      <TableCell align="end">
-        <Cluster gap="xs" wrap={false} justify="end">
-          <Button
-            variant="ghost"
-            aria-label={`Restore ${flag.name}`}
-            disabled={!hydrated || busy !== null}
-            onClick={() =>
-              void run(flag.key, () =>
-                restoreFlag({ data: { project: project.key, flag: flag.key } }),
-              )
-            }
-          >
-            Restore
-          </Button>
-          <Button
-            variant="ghost"
-            tone="danger"
-            aria-label={`Delete ${flag.name}`}
-            disabled={!hydrated || busy !== null}
-            onClick={() => onDelete(flag)}
-          >
-            Delete
-          </Button>
-        </Cluster>
-      </TableCell>
+      {editable && (
+        <TableCell align="end">
+          <Cluster gap="xs" wrap={false} justify="end">
+            <Button
+              variant="ghost"
+              aria-label={`Restore ${flag.name}`}
+              disabled={!hydrated || busy !== null}
+              onClick={() =>
+                void run(flag.key, () =>
+                  restoreFlag({ data: { project: project.key, flag: flag.key } }),
+                )
+              }
+            >
+              Restore
+            </Button>
+            <Button
+              variant="ghost"
+              tone="danger"
+              aria-label={`Delete ${flag.name}`}
+              disabled={!hydrated || busy !== null}
+              onClick={() => onDelete(flag)}
+            >
+              Delete
+            </Button>
+          </Cluster>
+        </TableCell>
+      )}
     </TableRow>
   );
 }
@@ -120,10 +124,12 @@ interface Props {
   query: string;
   busy: string | null;
   run: Run;
+  editable: boolean;
 }
 
 /** The archived view: its table with restore and delete, the delete confirmation, and the empty states. */
-export function ArchivedFlags({ project, environment, flags, total, query, busy, run }: Props) {
+export function ArchivedFlags(props: Props) {
+  const { project, environment, flags, total, query, busy, run, editable } = props;
   const [deleting, setDeleting] = useState<FlagRow | null>(null);
   if (total === 0) {
     return <EmptyState title="No archived flags">No archived flags in {project.name}.</EmptyState>;
@@ -143,7 +149,7 @@ export function ArchivedFlags({ project, environment, flags, total, query, busy,
             <TableHeaderCell>Flag</TableHeaderCell>
             <TableHeaderCell>Stage</TableHeaderCell>
             <TableHeaderCell>Tags</TableHeaderCell>
-            <TableHeaderCell label="Actions" />
+            {editable && <TableHeaderCell label="Actions" />}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -156,6 +162,7 @@ export function ArchivedFlags({ project, environment, flags, total, query, busy,
               busy={busy}
               run={run}
               onDelete={setDeleting}
+              editable={editable}
             />
           ))}
         </TableBody>

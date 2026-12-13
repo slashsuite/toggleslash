@@ -220,7 +220,8 @@ export type ProjectReady = Extract<ProjectLoaded, { ok: true }>;
 
 export type KeysLoaded =
   | { ok: false; failure: Failure }
-  | (Extract<ProjectLoaded, { ok: true }> & { keys: ApiKey[] });
+  /** `keys` is `null` when the person is not a project admin: the loader asked nothing about keys. */
+  | (Extract<ProjectLoaded, { ok: true }> & { keys: ApiKey[] | null });
 
 export type SegmentsLoaded =
   | { ok: false; failure: Failure }

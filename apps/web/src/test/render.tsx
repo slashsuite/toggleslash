@@ -8,12 +8,24 @@ import {
   type AnyRoute,
 } from "@tanstack/react-router";
 import { isValidElement, type ReactElement } from "react";
+import { PASSWORD_ACCESS, type Access, type Role } from "#/api/grants";
 import { LinkThroughRouter } from "#/link";
+
+/** The root context a test renders with: admin on every project, or one role on every project it names. */
+function accessFor(role: Role | Access): Access {
+  if (typeof role !== "string") return role;
+  if (role === "admin") return PASSWORD_ACCESS;
+  const grants = new Proxy<Record<string, Role>>({}, { get: () => role });
+  return { email: "someone@example.test", grants, degraded: false };
+}
 
 /**
  * Renders a page inside a real TanStack Router on a memory history, so `Link`, `useRouter` and
  * `useNavigate` work, and answers once the router has settled, with Testing Library's queries
  * (unscoped, as `screen`'s), a `userEvent` user and the router.
+ *
+ * `role` is the person's role on every project (admin by default), or a whole `Access`, set as the root
+ * route's context as the app's root sets it.
  *
  * `page` is either an element, shown as the root route's component, or one of the app's file
  * routes with its `path` (as in `routeTree.gen.ts`), mounted under a bare root so its own search
@@ -24,11 +36,13 @@ import { LinkThroughRouter } from "#/link";
  */
 export async function render(
   page: ReactElement | { route: AnyRoute; path: string },
-  { url = "/" }: { url?: string } = {},
+  { url = "/", role = "admin" }: { url?: string; role?: Role | Access } = {},
 ) {
+  const access = accessFor(role);
+  const beforeLoad = () => ({ access });
   const rootRoute = isValidElement(page)
-    ? createRootRoute({ component: () => page })
-    : createRootRoute();
+    ? createRootRoute({ beforeLoad, component: () => page })
+    : createRootRoute({ beforeLoad });
   if (!isValidElement(page)) {
     // The generated route tree binds a file route to the app's root; bind it to this one instead.
     // What `routeTree.gen.ts` sets with `update`, whose type leaves out these three.

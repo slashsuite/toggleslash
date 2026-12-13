@@ -23,6 +23,7 @@ import type {
 } from "./types.ts";
 import type { AdminApi } from "./client.server.ts";
 import { failureOf, mutate, save, sessionOf } from "./result.server.ts";
+import { keysOf } from "./operator.server.ts";
 import { adminApi } from "./env.server.ts";
 
 /** The projects and environments every operator page starts from: the chosen ones, else the first. */
@@ -53,14 +54,26 @@ export const loadEnvironments = createServerFn({ method: "GET" })
   .validator(selection)
   .handler((ctx): Promise<ProjectLoaded> => load(ctx.context, (api) => scope(api, ctx.data)));
 
-/** The environment's keys, revoked ones included: prefixes and dates, never a plaintext. */
+interface KeysInput extends Selection {
+  /** The projects the person is admin on (from the root context); `null` is every project. */
+  adminOn: string[] | null;
+}
+
+function keysInput(data: unknown): KeysInput {
+  const raw = recordOf(data)["adminOn"];
+  return { ...selection(data), adminOn: raw === null ? null : strings(raw) };
+}
+
+/**
+ * The environment's keys, revoked ones included: prefixes and dates, never a plaintext. Only for a project
+ * admin: for anyone else it makes no keys call and answers `keys: null`.
+ */
 export const loadKeys = createServerFn({ method: "GET" })
-  .validator(selection)
+  .validator(keysInput)
   .handler((ctx): Promise<KeysLoaded> =>
     load(ctx.context, async (api) => {
-      const base = await scope(api, ctx.data);
-      if (base.project === null || base.environment === null) return { ...base, keys: [] };
-      return { ...base, keys: await api.keys(base.project.key, base.environment.key) };
+      const { adminOn, ...wanted } = ctx.data;
+      return keysOf(api, await scope(api, wanted), adminOn);
     }),
   );
 

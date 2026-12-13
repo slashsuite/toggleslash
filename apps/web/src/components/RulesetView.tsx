@@ -1,11 +1,8 @@
 import {
-  BulletItem,
-  BulletList,
   Callout,
   Card,
   CodeBlock,
   EmptyState,
-  MetaList,
   PageHeader,
   Pill,
   Stack,
@@ -13,8 +10,7 @@ import {
 } from "@hackcove/ui-react";
 import { Link } from "@tanstack/react-router";
 import type { KindMembers, PastFlag, PastRuleset, PastSegment } from "#/api/types";
-import { describeClause, describeServe, variationLabel } from "#/targeting/describe";
-import { keysByContent } from "#/targeting/list";
+import { ConfigSummary } from "./ConfigSummary";
 import { stamp } from "./text";
 
 interface Scope {
@@ -24,10 +20,6 @@ interface Scope {
 
 function FlagCard({ flag, scope }: { flag: PastFlag; scope: Scope }) {
   const { config, variations } = flag;
-  // These rows have no ids, and two can be equal, so each is keyed by what it says (one list, one key space).
-  const preKeys = keysByContent(config.prerequisites, (p) => `pre:${JSON.stringify(p)}`);
-  const targetKeys = keysByContent(config.targets, (t) => `target:${JSON.stringify(t)}`);
-  const ruleKeys = keysByContent(config.rules, (r) => `rule:${JSON.stringify(r)}`);
   return (
     <Card
       title={flag.key}
@@ -42,43 +34,7 @@ function FlagCard({ flag, scope }: { flag: PastFlag; scope: Scope }) {
         </Link>
       }
     >
-      <Stack gap="xs">
-        <Text>
-          Variations: {variations.map((v, i) => `${i} = ${v}`).join(", ") || "none"}.{" "}
-          {config.on
-            ? "Targeting was on."
-            : `Targeting was off, so it served ${
-                config.offVariation === null
-                  ? "no variation"
-                  : variationLabel(config.offVariation, variations)
-              }.`}
-        </Text>
-        <BulletList>
-          {config.prerequisites.map((p, i) => (
-            <BulletItem key={preKeys[i]}>
-              Prerequisite: {p.flagKey} must serve variation {p.variation}
-            </BulletItem>
-          ))}
-          {config.targets.map((t, i) => (
-            <BulletItem key={targetKeys[i]}>
-              Targets
-              {t.contextKind === undefined || t.contextKind === "user" ? "" : ` (${t.contextKind})`}
-              : {t.contextKeys.join(", ") || "no contexts"} get{" "}
-              {variationLabel(t.variation, variations)}
-            </BulletItem>
-          ))}
-          {config.rules.map((rule, i) => (
-            <BulletItem key={ruleKeys[i]}>
-              Rule {i + 1}: {rule.clauses.map(describeClause).join(" and ") || "always"} →{" "}
-              {describeServe(rule.serve, variations)}
-            </BulletItem>
-          ))}
-          <BulletItem>Otherwise: {describeServe(config.fallthrough, variations)}</BulletItem>
-        </BulletList>
-        <MetaList>
-          <span>Version {config.version}</span>
-        </MetaList>
-      </Stack>
+      <ConfigSummary config={config} variations={variations} tense="past" />
     </Card>
   );
 }

@@ -24,6 +24,8 @@ describe("the admin token stays on the server", () => {
       "api/dashboard.ts",
       "api/operator.ts",
       "api/session-middleware.ts",
+      // Server functions: currentAccess reads the signed-in person's grants through the admin API client.
+      "api/session.ts",
       "server.ts",
       // Build time only (vite.config.ts): reads BUILD_COMMIT, a commit sha, never a secret or the Worker's env.
       "build-commit.ts",

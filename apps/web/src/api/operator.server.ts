@@ -16,10 +16,25 @@ import type {
   PastFlag,
   PastRuleset,
   PastSegment,
+  ProjectReady,
   Segment,
 } from "./types.ts";
 
 export const AUDIT_PAGE_SIZE = 25;
+
+/**
+ * The keys page's data on top of its scope. Listing keys is a project admin's route, so for anyone else (`adminOn`
+ * without the project) it makes no call and answers `keys: null`. `adminOn` `null` is admin everywhere.
+ */
+export async function keysOf(
+  api: { keys: (project: string, env: string) => Promise<ApiKey[]> },
+  base: ProjectReady,
+  adminOn: string[] | null,
+): Promise<ProjectReady & { keys: ApiKey[] | null }> {
+  if (base.project === null || base.environment === null) return { ...base, keys: [] };
+  if (adminOn !== null && !adminOn.includes(base.project.key)) return { ...base, keys: null };
+  return { ...base, keys: await api.keys(base.project.key, base.environment.key) };
+}
 
 function toKey(raw: Json): ApiKey {
   return {

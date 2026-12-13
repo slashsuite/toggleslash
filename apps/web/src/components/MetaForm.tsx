@@ -5,6 +5,8 @@ import {
   Cluster,
   Field,
   Input,
+  KeyValue,
+  KeyValueList,
   Section,
   Stack,
   Text,
@@ -108,6 +110,26 @@ function MetaFields({ flag, draft, problems, onDraft: edit }: FieldsProps) {
       />
       <Text tone="muted">Variations: {flag.variations.map((v, i) => `${i}: ${v}`).join(", ")}</Text>
     </>
+  );
+}
+
+/** What describes the flag, as text: a viewer's Details, with nothing to edit. */
+export function MetaDetails({ flag }: { flag: FlagDetail }) {
+  return (
+    <Section title="Details">
+      <KeyValueList align="start">
+        <KeyValue label="Key">{flag.key}</KeyValue>
+        <KeyValue label="Name">{flag.name}</KeyValue>
+        <KeyValue label="Description">{flag.description || "none"}</KeyValue>
+        <KeyValue label="Owner">{flag.owner || "none"}</KeyValue>
+        <KeyValue label="Tags">{flag.tags.join(", ") || "none"}</KeyValue>
+        <KeyValue label="Temporary">{flag.temporary ? "yes" : "no"}</KeyValue>
+        <KeyValue label="Visible to client keys">{flag.clientVisible ? "yes" : "no"}</KeyValue>
+        <KeyValue label="Variations">
+          {flag.variations.map((v, i) => `${i}: ${v}`).join(", ")}
+        </KeyValue>
+      </KeyValueList>
+    </Section>
   );
 }
 

@@ -1,19 +1,20 @@
 import { appShellRootClassFor } from "@hackcove/ui-react";
 import { HeadContent, Scripts, createRootRoute, useHydrated } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { currentUser } from "#/api/session";
+import type { Access } from "#/api/grants";
+import { currentAccess } from "#/api/session";
 import appCss from "../styles.css?url";
 
 export const Route = createRootRoute({
-  // The signed-in user's email for the shell (OIDC mode; null with the operator password). Read from the
-  // session cookie by the Worker, with no call to the server. The sign-in page has no session to read.
-  beforeLoad: async ({ location }): Promise<{ signedInEmail: string | null }> => {
-    if (location.pathname === "/sign-in") return { signedInEmail: null };
+  // The signed-in person's email and role per project, read once per navigation (OIDC mode reads the server;
+  // the operator password is admin everywhere). The sign-in page has no session to read.
+  beforeLoad: async ({ location }): Promise<{ access: Access | null }> => {
+    if (location.pathname === "/sign-in") return { access: null };
     try {
-      return { signedInEmail: (await currentUser()).email };
+      return { access: await currentAccess() };
     } catch (error) {
-      // Signed out (a 401 the client half of requireSession handles): no email. Anything else goes on.
-      if (error instanceof Response && error.status === 401) return { signedInEmail: null };
+      // Signed out (a 401 the client half of requireSession handles): no access. Anything else goes on.
+      if (error instanceof Response && error.status === 401) return { access: null };
       throw error;
     }
   },

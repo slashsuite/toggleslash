@@ -10,10 +10,12 @@ import {
   TableHead,
   TableHeaderCell,
   TableRow,
+  Text,
 } from "@hackcove/ui-react";
 import { useHydrated } from "@tanstack/react-router";
 import { useState } from "react";
 import { deleteEnvironment, setSecureMode } from "#/api/environments";
+import { canAdmin, useRole } from "#/api/grants";
 import type { Environment, ProjectReady } from "#/api/types";
 import { RowActions, SecureModeSwitch } from "./EnvironmentRow";
 import {
@@ -35,9 +37,12 @@ interface TableProps {
   onSigningKey: (environment: Environment) => void;
   onRename: (environment: Environment) => void;
   onDelete: (environment: Environment) => void;
+  /** A project admin: anyone else reads secure mode as text, with no buttons. */
+  manage: boolean;
 }
 
 function EnvironmentTable({
+  manage,
   projectName,
   environments,
   saving,
@@ -55,7 +60,7 @@ function EnvironmentTable({
           <TableHeaderCell>Created</TableHeaderCell>
           <TableHeaderCell>Secure mode</TableHeaderCell>
           <TableHeaderCell>Signing key</TableHeaderCell>
-          <TableHeaderCell label="Actions" />
+          {manage && <TableHeaderCell label="Actions" />}
         </TableRow>
       </TableHead>
       <TableBody>
@@ -65,25 +70,33 @@ function EnvironmentTable({
             <TableCell mono>{env.key}</TableCell>
             <TableCell tone="muted">{day(env.createdAt)}</TableCell>
             <TableCell>
-              <SecureModeSwitch
-                env={env}
-                saving={saving === env.key}
-                onChange={(on) => onSecureMode(env, on)}
-              />
+              {manage ? (
+                <SecureModeSwitch
+                  env={env}
+                  saving={saving === env.key}
+                  onChange={(on) => onSecureMode(env, on)}
+                />
+              ) : env.secureMode ? (
+                "On"
+              ) : (
+                "Off"
+              )}
             </TableCell>
             <TableCell tone="muted">
               {env.signingKeyCreatedAt === null
                 ? "No signing key"
                 : `Made ${day(env.signingKeyCreatedAt)}`}
             </TableCell>
-            <TableCell align="end">
-              <RowActions
-                env={env}
-                onSigningKey={onSigningKey}
-                onRename={onRename}
-                onDelete={onDelete}
-              />
-            </TableCell>
+            {manage && (
+              <TableCell align="end">
+                <RowActions
+                  env={env}
+                  onSigningKey={onSigningKey}
+                  onRename={onRename}
+                  onDelete={onDelete}
+                />
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>
@@ -168,6 +181,7 @@ export function EnvironmentsPanel({ loaded, onChanged }: Props) {
   const { busy, problem, run, clear } = useRunner(onChanged);
   // Disabled until hydrated: before React attaches the handlers a click would do nothing, and nothing would say so.
   const hydrated = useHydrated();
+  const manage = canAdmin(useRole(project?.key));
   if (project === null) {
     return <NeedsEnvironment project={null} what="Environments" />;
   }
@@ -198,11 +212,19 @@ export function EnvironmentsPanel({ loaded, onChanged }: Props) {
         title="Environments"
         description={project.name}
         actions={
-          <Button disabled={!hydrated} onClick={create}>
-            New environment
-          </Button>
+          manage ? (
+            <Button disabled={!hydrated} onClick={create}>
+              New environment
+            </Button>
+          ) : undefined
         }
       />
+      {!manage && (
+        <Text tone="muted">
+          Only a project admin can create, rename or delete an environment, or change its signing
+          key and secure mode.
+        </Text>
+      )}
       {problem !== null && (
         <Callout tone="danger" title="That did not work">
           {problem}
@@ -211,11 +233,15 @@ export function EnvironmentsPanel({ loaded, onChanged }: Props) {
       {environments.length === 0 ? (
         <EmptyState
           title="No environments yet"
-          actions={
-            <Button disabled={!hydrated} onClick={create}>
-              Create the first environment
-            </Button>
-          }
+          {...(manage
+            ? {
+                actions: (
+                  <Button disabled={!hydrated} onClick={create}>
+                    Create the first environment
+                  </Button>
+                ),
+              }
+            : {})}
         >
           Flags are switched on and off per environment, so a project needs at least one.
         </EmptyState>
@@ -224,6 +250,7 @@ export function EnvironmentsPanel({ loaded, onChanged }: Props) {
           projectName={project.name}
           environments={environments}
           saving={busy}
+          manage={manage}
           onSecureMode={(env, on) => secureMode(env, on, project.key)}
           onSigningKey={(env) => open(() => setDialog({ kind: "signing-key", environment: env }))}
           onRename={(env) => open(() => setDialog({ kind: "rename", environment: env }))}

@@ -3,13 +3,15 @@ import {
   AppShellBrand,
   Avatar,
   Button,
+  Callout,
   ErrorPage,
   Select,
   Tabs,
   Text,
 } from "@hackcove/ui-react";
-import { useHydrated, useRouteContext } from "@tanstack/react-router";
+import { useHydrated } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { canAdmin, useAccess, useRole } from "#/api/grants";
 import { signOut } from "#/api/session";
 import type { Environment, Failure, Project } from "#/api/types";
 import { appHref } from "./href";
@@ -130,6 +132,8 @@ interface NavScope {
 /** The dashboard's sections, each a link that carries the project and environment along. */
 function Nav({ active, project, env }: NavScope) {
   const scope = { project, env };
+  // SDK keys are a project admin's page: anyone else has nothing to open there.
+  const keys = canAdmin(useRole(project));
   return (
     <Tabs
       label="Sections"
@@ -144,11 +148,9 @@ function Nav({ active, project, env }: NavScope) {
           selected: active === "environments",
           href: appHref("/environments", scope),
         },
-        {
-          label: "SDK keys",
-          selected: active === "keys",
-          href: appHref("/keys", scope),
-        },
+        ...(keys
+          ? [{ label: "SDK keys", selected: active === "keys", href: appHref("/keys", scope) }]
+          : []),
         {
           label: "Segments",
           selected: active === "segments",
@@ -172,10 +174,8 @@ async function leave(): Promise<void> {
 
 /** The signed-in user's email (OIDC mode), which the root route reads into its context. */
 function SignedInAs() {
-  const context: unknown = useRouteContext({ strict: false });
-  const email: unknown =
-    typeof context === "object" && context !== null ? Reflect.get(context, "signedInEmail") : null;
-  if (typeof email !== "string" || email === "") return null;
+  const email = useAccess()?.email ?? null;
+  if (email === null || email === "") return null;
   return (
     <Text as="span" tone="muted">
       {email}
@@ -199,6 +199,7 @@ interface ShellProps extends NavScope {
 }
 
 export function Shell({ controls, children, ...nav }: ShellProps) {
+  const degraded = useAccess()?.degraded === true;
   return (
     // Compact: the dashboard is tables and forms, and running text matches the cells' size. A text
     // field is still 16px on a touch screen, so iOS does not zoom on focus.
@@ -220,6 +221,14 @@ export function Shell({ controls, children, ...nav }: ShellProps) {
         </>
       }
     >
+      {degraded && (
+        // A Callout has no role of its own, so this live region announces it.
+        <div role="status">
+          <Callout tone="warn">
+            Could not read your access. The dashboard is read-only for now.
+          </Callout>
+        </div>
+      )}
       {children}
     </AppShell>
   );
