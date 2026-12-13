@@ -46,9 +46,6 @@ public static class ServerAuth
     /// <summary>The session itself: <c>user_sessions.id</c>, for sign-out.</summary>
     public const string SessionClaim = "toggleslash:session";
 
-    /// <summary>The signed-in user: <c>users.id</c>.</summary>
-    public const string UserClaim = "toggleslash:user";
-
     /// <summary>One per grant the user has: <c>&lt;project key&gt; &lt;role&gt;</c>, read from the database on every request.</summary>
     public const string GrantClaim = "toggleslash:grant";
 

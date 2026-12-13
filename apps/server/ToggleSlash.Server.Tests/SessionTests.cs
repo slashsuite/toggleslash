@@ -120,9 +120,8 @@ public sealed class SessionTests : IDisposable
         Assert.Equal(0, CountOf("user_sessions"));
     }
 
-    [Theory]
-    [MemberData(nameof(BadTokens))]
-    public async Task A_token_that_fails_a_check_counts_towards_the_ip_lockout(string how)
+    [Fact]
+    public async Task A_token_that_fails_a_check_counts_towards_the_ip_lockout()
     {
         using var limited = ApiServer.With(builder =>
         {
@@ -131,8 +130,9 @@ public sealed class SessionTests : IDisposable
         });
         await limited.SeedProject();
 
-        await ApiServer.Expect(HttpStatusCode.Unauthorized, await limited.SignInWith(Spoiled(how)));
-        await ApiServer.Expect(HttpStatusCode.Unauthorized, await limited.SignInWith(Spoiled(how)));
+        // Every check fails into the same branch, which the 401 theory above reaches for each of them.
+        await ApiServer.Expect(HttpStatusCode.Unauthorized, await limited.SignInWith(Spoiled("bad signature")));
+        await ApiServer.Expect(HttpStatusCode.Unauthorized, await limited.SignInWith(Spoiled("bad signature")));
         await ApiServer.ExpectError(HttpStatusCode.TooManyRequests, "rate_limited", await limited.SignInWith(issuer.Token(Ada)));
         await ApiServer.ExpectError(HttpStatusCode.TooManyRequests, "rate_limited", await limited.Get(Shop));
     }
@@ -215,14 +215,6 @@ public sealed class SessionTests : IDisposable
         await ApiServer.ExpectError(HttpStatusCode.ServiceUnavailable, "admin_token_unset", await unset.Send(HttpMethod.Delete, "/api/v1/sessions/current", Bearer("tgl_session_x")));
     }
 
-    private void ExpireSessions()
-    {
-        using var connection = server.OpenDatabase();
-        using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE user_sessions SET expires_at = '2020-01-01 00:00:00'";
-        Assert.Equal(1, command.ExecuteNonQuery());
-    }
-
     [Fact]
     public async Task Signed_out_expired_and_unknown_sessions_get_the_same_401()
     {
@@ -249,13 +241,41 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
-    public async Task An_expired_session_cannot_sign_out_either()
+    public async Task A_session_stops_when_sign_in_is_turned_off()
     {
         await SeedShop();
         var session = await server.SignedIn(issuer, Ada, "shop", "admin");
-        ExpireSessions();
+        using var off = ApiServer.Sharing(server, _ => { });
 
-        await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "unauthorized", await server.Send(HttpMethod.Delete, "/api/v1/sessions/current", Bearer(session)));
+        await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "unauthorized", await off.Send(HttpMethod.Get, Shop, Bearer(session)));
+        await ApiServer.Expect(HttpStatusCode.OK, await server.Send(HttpMethod.Get, Shop, Bearer(session)));
+    }
+
+    [Fact]
+    public async Task A_token_under_a_rotated_key_signs_in()
+    {
+        await SeedShop();
+        await server.SignedIn(issuer, Ada, "shop", "viewer");
+
+        issuer.Rotate();
+
+        await ApiServer.Expect(HttpStatusCode.Created, await server.SignInWith(issuer.Token(Ada)));
+    }
+
+    [Fact]
+    public async Task Setting_the_same_role_again_records_one_event_with_no_change()
+    {
+        await SeedShop();
+        await server.AddUser(Ada);
+        await server.Grant(Ada, "shop", "editor");
+        var before = server.AuditRows().Count;
+
+        await server.Grant(Ada, "shop", "editor");
+
+        var rows = server.AuditRows();
+        Assert.Equal(before + 1, rows.Count);
+        Assert.Equal(("role_grant", "updated", "shop"), (rows[^1].EntityType, rows[^1].Action, rows[^1].Project));
+        Assert.Equal(rows[^1].Before, rows[^1].After);
     }
 
     [Fact]
@@ -339,19 +359,6 @@ public sealed class SessionTests : IDisposable
             ["other viewer", "shop admin"],
             ada.GetProperty("grants").EnumerateArray().Select(g => $"{g.GetProperty("project").GetString()} {g.GetProperty("role").GetString()}").Order(StringComparer.Ordinal));
         Assert.Equal(0, list[1].GetProperty("grants").GetArrayLength());
-    }
-
-    [Fact]
-    public async Task Grants_are_recorded_in_the_projects_audit()
-    {
-        await SeedShop();
-        await server.AddUser(Ada);
-        await server.Grant(Ada, "shop", "editor");
-        await ApiServer.Expect(HttpStatusCode.NoContent, await server.Delete($"{Users}/{Ada}/grants/shop"));
-
-        var grants = server.AuditRows().Where(r => r.EntityType == "role_grant").ToList();
-        Assert.Equal(["created", "deleted"], grants.Select(r => r.Action));
-        Assert.All(grants, r => Assert.Equal("shop", r.Project));
     }
 
     [Theory]

@@ -56,14 +56,16 @@ or environments; that is the API's check to make, and the targeting routes make 
   and counts as an auth failure.
 - **Users and sessions (OIDC):** with `TOGGLESLASH_OIDC_ISSUER` (the issuer URL, HTTPS) and `TOGGLESLASH_OIDC_AUDIENCE`
   (the OIDC client id) both set, `POST /api/v1/sessions` takes `{ "idToken" }` and no bearer. The server reads the issuer's
-  discovery document and keys (cached, refreshed once when a token names a key it does not have) and checks the token's
+  discovery document and keys (cached for 12 hours, and fetched again, at most once per 5 minutes, when a token's
+  signature does not match them, so a rotated key works on its first use) and checks the token's
   signature, `iss`, `aud`, `exp` and `email_verified`. It finds the user by issuer and subject; at the first sign-in it finds
   the user the root token added by the verified email, lowercase, and binds the issuer and subject to that row. A token that
   fails a check is 401 `invalid_token` and counts as an auth failure; an unknown email or a user with no grant is 403
   `no_access`, does not count and makes no row. The answer holds a session token (`tgl_session_<64 hex>`, returned once,
   stored as a hash and a prefix like an SDK key) that expires 12 hours after sign-in. `DELETE /api/v1/sessions/current`
   revokes the caller's session. A revoked or expired session is the same 401 as an unknown one. With either setting unset
-  the sign-in route is 404 `oidc_off` and nothing else changes; the server holds no OIDC secret.
+  the sign-in route is 404 `oidc_off`, every session token is 401 (turning sign-in off ends the sessions it made), and
+  nothing else changes; the server holds no OIDC secret.
 - **Users and grants** are managed by the root token only (`RootOnlyRoute`): `POST`, `GET /api/v1/users` (the list
   shows each user's grants), `DELETE /api/v1/users/{email}` (which ends its sessions), and `PUT`, `DELETE
   /api/v1/users/{email}/grants/{project}` with `{ "role" }`, one of `viewer`, `editor` or `admin`. A user has at most one

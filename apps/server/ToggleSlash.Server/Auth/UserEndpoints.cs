@@ -159,6 +159,11 @@ public static class UserEndpoints
             grant.Role = after.Role;
             database.Record(AuditEntity.RoleGrant, user.Email, AuditAction.Updated, new AuditScope(owner.Key), before, after);
         }
+        else
+        {
+            // Like every write, a request that changes nothing still records one event, before equal to after.
+            database.Record(AuditEntity.RoleGrant, user.Email, AuditAction.Updated, new AuditScope(owner.Key), after, after);
+        }
         await database.SaveChangesAsync(cancellation);
         return Results.Json(after);
     }

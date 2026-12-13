@@ -24,7 +24,8 @@ public sealed class BearerAuthenticationHandler(
     UrlEncoder encoder,
     IConfiguration configuration,
     ToggleSlashDbContext database,
-    RequestLimiter limiter) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    RequestLimiter limiter,
+    OidcVerifier oidc) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     /// <summary>Set when this request's IP is locked out: the challenge is then a 429, not a 401.</summary>
     private long? lockedOutForSeconds;
@@ -66,6 +67,13 @@ public sealed class BearerAuthenticationHandler(
         var hash = ApiKeySecret.HashOf(token);
         if (token.StartsWith(ApiKeySecret.SessionStart, StringComparison.Ordinal))
         {
+            // With sign-in turned off, a session made while it was on ends too: nothing checks its user any more.
+            if (!oidc.IsOn)
+            {
+                limiter.RecordAuthFailure(ip);
+                return AuthenticateResult.Fail("Sign-in is off on this server.");
+            }
+
             return await UserSession(hash, ip);
         }
 
@@ -122,7 +130,6 @@ public sealed class BearerAuthenticationHandler(
         return Success([
             new Claim(ServerAuth.PrincipalClaim, ServerAuth.UserPrincipal),
             new Claim(ServerAuth.SessionClaim, session.Id.ToString(CultureInfo.InvariantCulture)),
-            new Claim(ServerAuth.UserClaim, session.UserId.ToString(CultureInfo.InvariantCulture)),
             .. grants.Select(g => new Claim(ServerAuth.GrantClaim, $"{g.Key} {g.Role}")),
         ]);
     }

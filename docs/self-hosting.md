@@ -37,7 +37,7 @@ provider's issuer URL (HTTPS; the server reads `<issuer>/.well-known/openid-conf
 `TOGGLESLASH_OIDC_AUDIENCE` to the client id the ID tokens are issued for. The server needs no client secret. Then add each
 person by email and give them a role per project with the root token (`POST /api/v1/users`,
 `PUT /api/v1/users/{email}/grants/{project}`); only a person you added, with a verified email and at least one grant, can
-sign in. A session lasts 12 hours. The roles are in [the architecture](architecture.md#auth).
+sign in. A session lasts 12 hours. Unset either setting to turn sign-in off: that also ends every session at once. The roles are in [the architecture](architecture.md#auth).
 
 Compose publishes the port on `127.0.0.1` only, because the server speaks plain HTTP and the admin
 token and SDK keys travel in headers. To expose it, put a TLS-terminating reverse proxy in front and

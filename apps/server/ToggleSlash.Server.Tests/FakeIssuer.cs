@@ -19,11 +19,16 @@ public sealed class FakeIssuer : IDisposable
     public const string Audience = "toggleslash-test-client";
     private const string KeyId = "fake-issuer-key-1";
 
-    private readonly RSA key = RSA.Create(2048);
-    private int reads;
+    private RSA key = RSA.Create(2048);
+    private string keyId = KeyId;
 
-    /// <summary>How many documents (discovery and JWKS) the server has fetched.</summary>
-    public int DocumentReads => Volatile.Read(ref reads);
+    /// <summary>Replaces the issuer's key with a new one under a new key id, as an issuer does when it rotates.</summary>
+    public void Rotate()
+    {
+        key.Dispose();
+        key = RSA.Create(2048);
+        keyId = "fake-issuer-key-2";
+    }
 
     /// <summary>Turns OIDC on for a server and points it at this issuer.</summary>
     public void Configure(IWebHostBuilder builder)
@@ -54,7 +59,7 @@ public sealed class FakeIssuer : IDisposable
                 ["email"] = email,
                 ["email_verified"] = true,
             },
-            SigningCredentials = SignedBy(key),
+            SigningCredentials = new SigningCredentials(new RsaSecurityKey(key) { KeyId = keyId }, SecurityAlgorithms.RsaSha256),
         };
         change?.Invoke(descriptor);
         return new JsonWebTokenHandler().CreateToken(descriptor);
@@ -72,7 +77,7 @@ public sealed class FakeIssuer : IDisposable
         {
             keys = new[]
             {
-                new { kty = "RSA", use = "sig", alg = "RS256", kid = KeyId, n = Base64UrlEncoder.Encode(parameters.Modulus), e = Base64UrlEncoder.Encode(parameters.Exponent) },
+                new { kty = "RSA", use = "sig", alg = "RS256", kid = keyId, n = Base64UrlEncoder.Encode(parameters.Modulus), e = Base64UrlEncoder.Encode(parameters.Exponent) },
             },
         });
     }
@@ -81,7 +86,6 @@ public sealed class FakeIssuer : IDisposable
     {
         public Task<string> GetDocumentAsync(string address, CancellationToken cancel)
         {
-            Interlocked.Increment(ref issuer.reads);
             return Task.FromResult(address switch
             {
                 Issuer + "/.well-known/openid-configuration" => JsonSerializer.Serialize(new Dictionary<string, object>

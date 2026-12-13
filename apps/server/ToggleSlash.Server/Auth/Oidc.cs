@@ -13,33 +13,42 @@ public sealed class OidcUnavailableException(string message, Exception inner) : 
 
 /// <summary>
 /// Checks OIDC ID tokens against the one configured issuer. Off unless both settings are set. The issuer's keys come
-/// from its discovery document and JWKS, which the configuration manager caches and refreshes. There is no client
-/// secret: the server only checks tokens, it never asks the issuer for one.
+/// from its discovery document and JWKS, cached here for 12 hours, and fetched again at once when a token's signature
+/// does not match them (at most once per 5 minutes), so a key the issuer rotated in is found on its first use. There
+/// is no client secret: the server only checks tokens, it never asks the issuer for one.
 /// </summary>
-public sealed class OidcVerifier
+public sealed class OidcVerifier : IDisposable
 {
     public const string IssuerSetting = "TOGGLESLASH_OIDC_ISSUER";
     public const string AudienceSetting = "TOGGLESLASH_OIDC_AUDIENCE";
 
+    private static readonly TimeSpan KeepFor = TimeSpan.FromHours(12);
+    private static readonly TimeSpan RefetchAtMostEvery = TimeSpan.FromMinutes(5);
+
     private readonly string? issuer;
     private readonly string? audience;
-    private readonly ConfigurationManager<OpenIdConnectConfiguration>? manager;
+    private readonly string? discovery;
+    private readonly IDocumentRetriever retriever;
     private readonly JsonWebTokenHandler handler = new();
+    private readonly SemaphoreSlim fetching = new(1, 1);
+    private OpenIdConnectConfiguration? cached;
+    private DateTime cachedAt;
+    private DateTime lastRefetch = DateTime.MinValue;
 
     public OidcVerifier(IConfiguration configuration, IDocumentRetriever retriever)
     {
+        this.retriever = retriever;
         issuer = Setting(configuration, IssuerSetting);
         audience = Setting(configuration, AudienceSetting);
         if (issuer is not null && audience is not null)
         {
-            manager = new ConfigurationManager<OpenIdConnectConfiguration>(
-                issuer.TrimEnd('/') + "/.well-known/openid-configuration",
-                new OpenIdConnectConfigurationRetriever(),
-                retriever);
+            discovery = issuer.TrimEnd('/') + "/.well-known/openid-configuration";
         }
     }
 
-    public bool IsOn => manager is not null;
+    public bool IsOn => discovery is not null;
+
+    public void Dispose() => fetching.Dispose();
 
     /// <summary>
     /// The identity in a valid ID token, or null when the token fails a check: the signature, <c>iss</c>, <c>aud</c>,
@@ -48,17 +57,21 @@ public sealed class OidcVerifier
     /// </summary>
     public async Task<VerifiedIdentity?> Verify(string idToken, CancellationToken cancellation)
     {
-        if (manager is null)
+        if (discovery is null)
         {
             throw new InvalidOperationException("OIDC is off.");
         }
 
-        var result = await Validate(idToken, cancellation);
-        if (!result.IsValid && result.Exception is SecurityTokenSignatureKeyNotFoundException)
+        var configuration = await Configuration(refetch: false, cancellation);
+        var result = await Validate(idToken, configuration);
+        if (!result.IsValid && result.Exception is SecurityTokenInvalidSignatureException)
         {
-            // The issuer may have rotated its keys since they were cached. The manager limits how often this refetches.
-            manager.RequestRefresh();
-            result = await Validate(idToken, cancellation);
+            // The issuer may have rotated its keys since they were cached (a key not found is a subclass of this).
+            var fresh = await Configuration(refetch: true, cancellation);
+            if (!ReferenceEquals(fresh, configuration))
+            {
+                result = await Validate(idToken, fresh);
+            }
         }
         if (!result.IsValid || result.SecurityToken is not JsonWebToken token)
         {
@@ -77,18 +90,54 @@ public sealed class OidcVerifier
         return new VerifiedIdentity(issuer!, token.Subject, email.Trim().ToLowerInvariant(), string.IsNullOrWhiteSpace(name) ? null : name.Trim());
     }
 
-    private async Task<TokenValidationResult> Validate(string idToken, CancellationToken cancellation)
+    /// <summary>
+    /// The cached discovery document and keys, fetched when there are none or they are older than 12 hours. With
+    /// <paramref name="refetch"/>, fetched again now unless that was done in the last 5 minutes, so a stream of bad
+    /// signatures cannot make the server hammer the issuer. A failed fetch keeps the cached copy when there is one.
+    /// </summary>
+    private async Task<OpenIdConnectConfiguration> Configuration(bool refetch, CancellationToken cancellation)
     {
-        OpenIdConnectConfiguration configuration;
+        await fetching.WaitAsync(cancellation);
         try
         {
-            configuration = await manager!.GetConfigurationAsync(cancellation);
-        }
-        catch (InvalidOperationException exception)
-        {
-            throw new OidcUnavailableException("The OIDC issuer's discovery document or keys could not be read.", exception);
-        }
+            var now = DateTime.UtcNow;
+            var due = cached is null || now - cachedAt >= KeepFor;
+            if (refetch && !due)
+            {
+                if (now - lastRefetch < RefetchAtMostEvery)
+                {
+                    return cached!;
+                }
+                lastRefetch = now;
+                due = true;
+            }
+            if (!due)
+            {
+                return cached!;
+            }
 
+            try
+            {
+                cached = await OpenIdConnectConfigurationRetriever.GetAsync(discovery!, retriever, cancellation);
+                cachedAt = now;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                if (cached is null)
+                {
+                    throw new OidcUnavailableException("The OIDC issuer's discovery document or keys could not be read.", exception);
+                }
+            }
+            return cached;
+        }
+        finally
+        {
+            fetching.Release();
+        }
+    }
+
+    private async Task<TokenValidationResult> Validate(string idToken, OpenIdConnectConfiguration configuration)
+    {
         return await handler.ValidateTokenAsync(idToken, new TokenValidationParameters
         {
             ValidIssuer = issuer,
