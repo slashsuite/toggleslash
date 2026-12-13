@@ -43,6 +43,14 @@ Six, all set on the Worker, none in the repository:
 | `TOGGLESLASH_ACCESS_CLIENT_ID` | the Access service token's client id |
 | `TOGGLESLASH_ACCESS_CLIENT_SECRET` | the Access service token's client secret |
 
+**With OIDC sign-in** ([how](self-hosting.md#sign-in-with-oidc-instead)), add `TOGGLESLASH_OIDC_ISSUER`,
+`TOGGLESLASH_OIDC_CLIENT_ID` and, for a confidential client, `TOGGLESLASH_OIDC_CLIENT_SECRET`, and delete
+`TOGGLESLASH_ADMIN_TOKEN` and `TOGGLESLASH_OPERATOR_PASSWORD`: the Worker then calls the admin API with each
+person's own session token, and the server still keeps its own admin token. Register
+`https://flags.madangryscientist.com/auth/callback` as the redirect URI, and set the server's
+`TOGGLESLASH_OIDC_AUDIENCE` to the same client id. The server's per-IP rate limit then sees the Worker's
+address for every person.
+
 The two Access values go together: with only one of them set, the dashboard refuses to call the admin API
 and shows that it is not configured, naming both. With neither set it calls without Access headers, which
 is how local runs, `bun run stack` and the tests work.
