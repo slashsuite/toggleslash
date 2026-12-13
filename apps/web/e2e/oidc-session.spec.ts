@@ -20,11 +20,11 @@ async function refused(): Promise<unknown> {
   return answer;
 }
 
-async function signIn(page: import("@playwright/test").Page) {
-  await page.goto("/audit");
-  await expect(page).toHaveURL(/\/sign-in\?returnTo=%2Faudit$/);
+async function signIn(page: Page, path = "/audit") {
+  await page.goto(path);
+  await expect(page).toHaveURL(`${ORIGIN}/sign-in?returnTo=${encodeURIComponent(path)}`);
   await page.getByRole("link", { name: `Sign in with 127.0.0.1:${OIDC_API_PORT}` }).click();
-  await expect(page).toHaveURL(`${ORIGIN}/audit`);
+  await expect(page).toHaveURL(`${ORIGIN}${path}`);
   await expect(page.getByText(E2E_USER_EMAIL)).toBeVisible();
 }
 
@@ -66,10 +66,7 @@ test("a server function call after the server ended the session clears the cooki
 /** Signs in as the fake issuer's user, whose role on every project is `role`, and lands on `path`. */
 async function signInAs(page: Page, role: "viewer" | "editor", path: string) {
   expect((await fetch(`${API}/__role?role=${role}`, { method: "POST" })).ok).toBe(true);
-  await page.goto(path);
-  await expect(page).toHaveURL(/\/sign-in\?returnTo=/);
-  await page.getByRole("link", { name: `Sign in with 127.0.0.1:${OIDC_API_PORT}` }).click();
-  await expect(page.getByText(E2E_USER_EMAIL)).toBeVisible();
+  await signIn(page, path);
 }
 
 test("a viewer reads a flag's details and targeting as text, with nothing to change", async ({

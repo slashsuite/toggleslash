@@ -13,6 +13,7 @@ export const E2E_USER_EMAIL = "ada@example.test";
 
 type Role = "viewer" | "editor" | "admin";
 const ROLES = new Set<string>(["viewer", "editor", "admin"]);
+const isRole = (role: string): role is Role => ROLES.has(role);
 
 /** `role` is the signed-in user's role on every project; `POST /__role?role=` sets it, and a reset makes it admin. */
 const state = {
@@ -80,18 +81,13 @@ async function token(req: IncomingMessage, res: ServerResponse) {
   return send(res, 200, { id_token: `${base64url({ alg: "none" })}.${base64url(claims)}.x` });
 }
 
-/** The fake issuer's own address, as the request reached it. */
-function issuerOf(req: IncomingMessage): string {
-  return `http://${req.headers.host ?? ""}`;
-}
-
 /** Sets the role the user has on every project, for the tests that follow. */
 function setRole(res: ServerResponse, role: string) {
-  if (!ROLES.has(role)) {
+  if (!isRole(role)) {
     send(res, 400, { error: "role is viewer, editor or admin" });
     return;
   }
-  state.role = role === "viewer" || role === "editor" ? role : "admin";
+  state.role = role;
   send(res, 200, { role: state.role });
 }
 
@@ -101,8 +97,8 @@ export async function onOidc(
   res: ServerResponse,
   url: URL,
 ): Promise<boolean> {
-  const route = `${req.method ?? "GET"} ${url.pathname}`;
-  const issuer = issuerOf(req);
+  const route = `${req.method} ${url.pathname}`;
+  const issuer = `http://${req.headers.host ?? ""}`;
   if (route === "GET /.well-known/openid-configuration") {
     send(res, 200, {
       issuer,

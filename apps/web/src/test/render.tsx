@@ -15,7 +15,7 @@ import { LinkThroughRouter } from "#/link";
 function accessFor(role: Role | Access): Access {
   if (typeof role !== "string") return role;
   if (role === "admin") return PASSWORD_ACCESS;
-  const grants = new Proxy<Record<string, Role>>({}, { get: () => role });
+  const grants = { shop: role, docs: role };
   return { email: "someone@example.test", grants, degraded: false };
 }
 

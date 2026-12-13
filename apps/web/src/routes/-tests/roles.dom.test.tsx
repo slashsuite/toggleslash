@@ -205,39 +205,42 @@ describe.each(ROLES)("as a project %s", (role) => {
     const [sections] = screen.getAllByRole("navigation", { name: "Sections" });
     expect(within(sections!).queryByRole("link", { name: "SDK keys" }) !== null).toBe(admin);
   });
+});
 
-  test("the audit trail reads and offers nothing to change", async () => {
-    vi.mocked(loadAudit).mockResolvedValue({
-      ...scope(null),
-      filters: { flag: "no-such-flag", environment: "", since: "" },
-      cursor: null,
-      page: { events: [], nextCursor: null },
-    });
-    await render(
-      { route: Audit, path: "/audit" },
-      { url: "/audit?project=shop&flag=no-such-flag", role },
-    );
-    expect(screen.getByText("No event matches these filters.")).toBeTruthy();
-    expect(loadAudit).toHaveBeenCalledOnce();
+test("a viewer reads the audit trail, with only its filter buttons", async () => {
+  vi.mocked(loadAudit).mockResolvedValue({
+    ...scope(null),
+    filters: { flag: "no-such-flag", environment: "", since: "" },
+    cursor: null,
+    page: { events: [], nextCursor: null },
   });
+  await render(
+    { route: Audit, path: "/audit" },
+    { url: "/audit?project=shop&flag=no-such-flag", role: "viewer" },
+  );
+  expect(screen.getByText("No event matches these filters.")).toBeTruthy();
+  expect(loadAudit).toHaveBeenCalledOnce();
+  const buttons = within(screen.getByRole("main")).queryAllByRole("button");
+  expect(buttons.map((b) => b.textContent)).toEqual(["Apply filters", "Clear"]);
+});
 
-  test("a past ruleset reads and offers nothing to change", async () => {
-    const hash = "0".repeat(64);
-    vi.mocked(loadRuleset).mockResolvedValue({
-      ok: true,
-      project: "shop",
-      env: "production",
-      hash,
-      flag: null,
-      found: { ok: false, message: "The environment never served that hash." },
-    });
-    await render(
-      { route: Ruleset, path: "/rulesets/$hash" },
-      { url: `/rulesets/${hash}?project=shop&env=production`, role },
-    );
-    expect(screen.getByText("No ruleset found for that hash")).toBeTruthy();
-    expect(loadRuleset).toHaveBeenCalledOnce();
+test("a viewer reads a past ruleset, with no button at all", async () => {
+  const hash = "0".repeat(64);
+  vi.mocked(loadRuleset).mockResolvedValue({
+    ok: true,
+    project: "shop",
+    env: "production",
+    hash,
+    flag: null,
+    found: { ok: false, message: "The environment never served that hash." },
   });
+  await render(
+    { route: Ruleset, path: "/rulesets/$hash" },
+    { url: `/rulesets/${hash}?project=shop&env=production`, role: "viewer" },
+  );
+  expect(screen.getByText("No ruleset found for that hash")).toBeTruthy();
+  expect(loadRuleset).toHaveBeenCalledOnce();
+  expect(within(screen.getByRole("main")).queryAllByRole("button")).toHaveLength(0);
 });
 
 test("when the access could not be read, the shell says so and the page has no write control", async () => {
@@ -251,4 +254,18 @@ test("when the access could not be read, the shell says so and the page has no w
   expect(screen.queryAllByRole("button", { name: /^Archive / })).toHaveLength(0);
   const [sections] = screen.getAllByRole("navigation", { name: "Sections" });
   expect(within(sections!).queryByRole("link", { name: "SDK keys" })).toBeNull();
+});
+
+test("an admin signed in through OIDC sees the keys and the keys tab", async () => {
+  vi.mocked(loadKeys).mockImplementation(keysFor);
+  await render(
+    { route: Keys, path: "/keys" },
+    {
+      url: "/keys?project=shop&env=production",
+      role: { email: "ada@example.test", grants: { shop: "admin" }, degraded: false },
+    },
+  );
+  expect(screen.getByRole("row", { name: /^Backend/ })).toBeTruthy();
+  const [sections] = screen.getAllByRole("navigation", { name: "Sections" });
+  expect(within(sections!).getByRole("link", { name: "SDK keys" })).toBeTruthy();
 });
