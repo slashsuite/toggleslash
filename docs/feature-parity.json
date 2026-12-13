@@ -806,9 +806,15 @@
           "api:/api/v1/users",
           "api:/api/v1/users/{email}",
           "api:/api/v1/users/{email}/grants/{project}",
+          "cli:users add",
+          "cli:users list",
+          "cli:users grant",
+          "cli:users ungrant",
+          "cli:users remove",
+          "path:packages/cli/src/commands/users.ts",
           "doc:docs/architecture.md"
         ],
-        "note": "Server only: a user has one role per project (viewer, editor or admin), granted by the root token. No teams, no roles per environment and no custom roles; the CLI and the dashboard do not manage users yet."
+        "note": "A user has one role per project (viewer, editor or admin), granted by the root token. No teams, no roles per environment and no custom roles; the CLI manages users and grants (`toggleslash users`); the dashboard does not yet."
       },
       "competitors": {
         "launchdarkly": "yes",

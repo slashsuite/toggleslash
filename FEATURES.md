@@ -27,6 +27,7 @@ Checked against main at d43ad0c on 2026-12-01.
 - `cli-segments`: list an environment's segments, print one as JSON, create one (empty or from a file), replace one from a file, and delete one that no flag uses. How to reach it: `toggleslash segments list`, `toggleslash segments show`, `toggleslash segments create`, `toggleslash segments set`, `toggleslash segments delete`. Source: `packages/cli/src/commands/segments.ts`.
 - `cli-keys`: create a server or client SDK key (printed once), list an environment's keys by prefix, and revoke one by id. How to reach it: `toggleslash keys create --kind server|client --name <name>`, `toggleslash keys list`, `toggleslash keys revoke <id>`. Source: `packages/cli/src/commands/keys.ts`.
 - `cli-tokens`: create a scoped API token for one project with read or write permission and an expiry of 1 to 365 days (printed once), list a project's tokens by prefix, and revoke one by id. How to reach it: `toggleslash tokens create`, `toggleslash tokens list`, `toggleslash tokens revoke <id>`. Source: `packages/cli/src/commands/tokens.ts`.
+- `cli-users`: add a user by email with an optional display name, list users with their last sign-in and grants, grant a user a viewer, editor or admin role on a project, remove that grant, and remove a user; all with the root admin token. How to reach it: `toggleslash users add <email>`, `toggleslash users list`, `toggleslash users grant <email>`, `toggleslash users ungrant <email>`, `toggleslash users remove <email>`. Source: `packages/cli/src/commands/users.ts`.
 - `cli-diagnose`: evaluate a flag for a context on the server and print why, now or under a past ruleset hash, without counting usage. How to reach it: `toggleslash diagnose <flag> --project <project> --env <env> (--context '<json>' | --context-file <path>) [--etag <hash>]`. Source: `packages/cli/src/commands/diagnose.ts`.
 - `cli-runtime`: print what the server serves for an environment: its ruleset tag, flag count and last change. How to reach it: `toggleslash runtime --project <project> --env <env>`. Source: `packages/cli/src/commands/runtime.ts`.
 - `cli-rulesets`: print what the flags were under a ruleset hash an environment served, for all flags or one. How to reach it: `toggleslash rulesets show <hash> --project <project> --env <env> [--flag <flag>]`. Source: `packages/cli/src/commands/rulesets.ts`.
@@ -74,7 +75,7 @@ Checked against main at d43ad0c on 2026-12-01.
 - `local-stack`: start the server, a seeded shop, the dashboard and the example app on one machine, on loopback, with secrets made per run. How to reach it: `bun run stack`. Source: `packages/e2e/src/stack-cli.ts` `packages/e2e/src/stack.ts` `packages/e2e/src/seed.ts`.
 
 ## Planned
-- `user-accounts-in-dashboard-and-cli`: signing in to the dashboard and managing users from the CLI with the server's users and roles.
+- `user-accounts-in-dashboard`: signing in to the dashboard with the server's users and roles.
 - `approvals`: approvals and required comments before a change goes live.
 - `scheduled-changes`: flag and segment changes scheduled for a later time.
 - `progressive-rollouts`: rollouts that raise the percentage in automatic steps.

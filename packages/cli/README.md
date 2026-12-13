@@ -1,6 +1,6 @@
 # toggleslash
 
-The ToggleSlash command line: manage projects, environments, flags, SDK keys and scoped API tokens on a ToggleSlash
+The ToggleSlash command line: manage projects, environments, flags, SDK keys, scoped API tokens and users on a ToggleSlash
 server from the terminal, over the admin API (`/api/v1`). It is published on npm (`@slashsuite/toggleslash`) by `release.yml`; from a checkout, run
 it with `bun run toggleslash <command>`.
 
@@ -78,6 +78,12 @@ toggleslash tokens create --project <project> --name <name> --permission read|wr
 toggleslash tokens list --project <project>
 toggleslash tokens revoke <id> --project <project>
 
+toggleslash users add <email> [--name <display name>]
+toggleslash users list
+toggleslash users grant <email> --project <project> --role viewer|editor|admin
+toggleslash users ungrant <email> --project <project>
+toggleslash users remove <email>
+
 toggleslash diagnose <flag> --project <project> --env <env> (--context '<json>' | --context-file <path>) [--etag <hash>]
 toggleslash runtime --project <project> --env <env>
 toggleslash rulesets show <hash> --project <project> --env <env> [--flag <flag>]
@@ -124,6 +130,11 @@ toggleslash rulesets show <hash> --project <project> --env <env> [--flag <flag>]
   too. Managing them takes the root admin token. A scoped token can be used as this CLI's token for its own
   project, except for `projects create` and `tokens`: a `read` token may run `diagnose`, `runtime`, `rulesets show` and every read, and a
   `write` token everything else too, including creating and revoking the project's SDK keys.
+- **Users** are the people who sign in to the server with its OIDC issuer. `users add` adds one by email (and an
+  optional `--name`); a user signs in only once `users grant` gives it a role on a project: `viewer`, `editor` or
+  `admin`, one per project (another role exits 2 and sends nothing). `users list` prints each user's last sign-in and
+  its grants as `project:role`. `users ungrant` removes one role; `users remove` removes the user, its roles and its
+  sessions. All five take the root admin token.
 - **`diagnose`** asks the server why a flag has the value it has for one context: it evaluates the flag in
   that environment (the admin route `POST /api/v1/projects/{project}/environments/{env}/evaluate`, so no SDK
   key) and prints `value`, `variationIndex` and `reason`, with `ruleIndex`, `flagKey` (the prerequisite that
