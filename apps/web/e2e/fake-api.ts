@@ -16,7 +16,7 @@ import {
   deleteEnvironment,
   updateEnvironment,
 } from "./fake-environments.ts";
-import { onOidc, resetOidc, userAuthorized } from "./fake-oidc.ts";
+import { currentSession, onOidc, resetOidc, userAuthorized } from "./fake-oidc.ts";
 import { auditPage, onKeys, onSegments, resetSecrets, rulesetAt } from "./fake-operator.ts";
 import {
   historyOf,
@@ -273,6 +273,9 @@ async function serve(req: IncomingMessage, res: ServerResponse) {
   if (!authorized(req)) return problem(res, 401, "unauthorized", "Missing or wrong token.");
   if (OIDC && url.pathname === "/api/v1/sessions/current" && req.method === "DELETE") {
     return send(res, 204, undefined);
+  }
+  if (OIDC && url.pathname === "/api/v1/sessions/current" && req.method === "GET") {
+    return send(res, 200, currentSession(db.data.projects.map((p) => p.key)));
   }
   return api(req, res, url.pathname.split("/").slice(3).map(decodeURIComponent), url.searchParams);
 }

@@ -11,9 +11,29 @@ import { text as readText } from "node:stream/consumers";
 const E2E_USER_TOKEN = "e2e-user-session-token-51d9";
 export const E2E_USER_EMAIL = "ada@example.test";
 
-const state = { ended: false, refused: 0, nonces: new Map<string, string>() };
+type Role = "viewer" | "editor" | "admin";
+const ROLES = new Set<string>(["viewer", "editor", "admin"]);
+
+/** `role` is the signed-in user's role on every project; `POST /__role?role=` sets it, and a reset makes it admin. */
+const state = {
+  ended: false,
+  refused: 0,
+  nonces: new Map<string, string>(),
+  role: "admin" as Role,
+};
+
+/** `GET /api/v1/sessions/current`, as the server answers it: the user and one grant per project, all at one role. */
+export function currentSession(projects: string[]) {
+  return {
+    email: E2E_USER_EMAIL,
+    displayName: null,
+    grants: projects.map((project) => ({ project, role: state.role })),
+    expiresAt: new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
+  };
+}
 
 export function resetOidc(): void {
+  state.role = "admin";
   state.ended = false;
   state.refused = 0;
   state.nonces.clear();
@@ -90,6 +110,14 @@ export async function onOidc(
   } else if (route === "POST /__end-sessions") {
     state.ended = true;
     send(res, 200, { ok: true });
+  } else if (route === "POST /__role") {
+    const role = url.searchParams.get("role") ?? "";
+    if (!ROLES.has(role)) {
+      send(res, 400, { error: "role is viewer, editor or admin" });
+      return true;
+    }
+    state.role = role === "viewer" || role === "editor" ? role : "admin";
+    send(res, 200, { role: state.role });
   } else if (route === "GET /__refused") {
     send(res, 200, { refused: state.refused });
   } else {
