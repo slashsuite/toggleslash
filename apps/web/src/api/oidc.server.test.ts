@@ -75,11 +75,14 @@ describe("starting sign-in", () => {
     expect(world.challenge).toBe(await s256(verifier));
   });
 
-  test("discovery is fetched with no cache and a timeout", async () => {
+  test("discovery is fetched with no cache and gives up after 5 seconds", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
     const world = fakeWorld();
     await start(world);
     expect(world.calls[0]?.init.cache).toBe("no-store");
-    expect(world.calls[0]?.init.signal).toBeInstanceOf(AbortSignal);
+    expect(timeout).toHaveBeenCalledWith(5000);
+    expect(world.calls[0]?.init.signal).toBe(timeout.mock.results[0]?.value);
+    timeout.mockRestore();
   });
 
   test.each([
@@ -103,6 +106,20 @@ describe("starting sign-in", () => {
         }),
     ],
     ["discovery is not JSON", () => new Response("<html>")],
+    [
+      "discovery has no authorization endpoint",
+      () => json({ issuer: ISSUER, token_endpoint: `${ISSUER}/t` }),
+    ],
+    [
+      "discovery has no token endpoint",
+      () => json({ issuer: ISSUER, authorization_endpoint: `${ISSUER}/a` }),
+    ],
+    [
+      "discovery takes longer than its timeout",
+      (): Response => {
+        throw new DOMException("The operation timed out.", "TimeoutError");
+      },
+    ],
     [
       "the network fails",
       (): Response => {

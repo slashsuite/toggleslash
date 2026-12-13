@@ -34,7 +34,11 @@ export type ConfigProblem =
   | { variable: string; minimumLength: number }
   | {
       variable: string;
-      requirement: "is not set" | "must be at least 32 characters" | "must be an https URL";
+      requirement:
+        | "is not set"
+        | "must be at least 32 characters"
+        | "must be an https URL"
+        | "must be set together with TOGGLESLASH_ACCESS_CLIENT_SECRET, or neither";
     };
 
 function oidcProblems(secrets: AuthSecrets, oidc: OidcSettings): ConfigProblem[] {
@@ -53,6 +57,12 @@ function oidcProblems(secrets: AuthSecrets, oidc: OidcSettings): ConfigProblem[]
   }
   if ((oidc.apiUrl ?? "").trim() === "") {
     problems.push({ variable: "TOGGLESLASH_API_URL", requirement: "is not set" });
+  }
+  if (oidc.access === "half") {
+    problems.push({
+      variable: "TOGGLESLASH_ACCESS_CLIENT_ID",
+      requirement: "must be set together with TOGGLESLASH_ACCESS_CLIENT_SECRET, or neither",
+    });
   }
   return problems;
 }

@@ -89,7 +89,7 @@ describe("the callback", () => {
     ],
     [
       503,
-      { body: { error: { code: "jwks_unreachable", message: "m" } } },
+      { body: { error: { code: "oidc_unavailable", message: "m" } } },
       "issuer_unavailable",
       null,
     ],
@@ -221,6 +221,7 @@ describe("OIDC mode", () => {
       ...fakeWorld().settings,
       issuer: "http://id.example.test",
       apiUrl: undefined,
+      access: "half" as const,
     };
     const problems = configProblems({
       password: undefined,
@@ -231,6 +232,10 @@ describe("OIDC mode", () => {
       { variable: "TOGGLESLASH_SESSION_SECRET", requirement: "must be at least 32 characters" },
       { variable: "TOGGLESLASH_OIDC_ISSUER", requirement: "must be an https URL" },
       { variable: "TOGGLESLASH_API_URL", requirement: "is not set" },
+      {
+        variable: "TOGGLESLASH_ACCESS_CLIENT_ID",
+        requirement: "must be set together with TOGGLESLASH_ACCESS_CLIENT_SECRET, or neither",
+      },
     ]);
     expect(JSON.stringify(problems)).not.toContain("short-secret");
   });

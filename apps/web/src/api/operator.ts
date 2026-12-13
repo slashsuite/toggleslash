@@ -22,7 +22,7 @@ import type {
   SegmentsLoaded,
 } from "./types.ts";
 import type { AdminApi } from "./client.server.ts";
-import { failureOf, mutate, save, sessionOf, type SessionContext } from "./result.server.ts";
+import { failureOf, mutate, save, sessionOf } from "./result.server.ts";
 import { adminApi } from "./env.server.ts";
 
 /** The projects and environments every operator page starts from: the chosen ones, else the first. */
@@ -37,7 +37,7 @@ async function scope(api: AdminApi, data: Selection): Promise<ProjectReady> {
 
 /** Runs a loader on the admin API; a down, misconfigured or unauthorised server is a value, not a throw. */
 async function load<T extends { ok: boolean }>(
-  context: SessionContext,
+  context: unknown,
   run: (api: AdminApi) => Promise<T>,
 ): Promise<T | { ok: false; failure: Failure }> {
   const made = adminApi(sessionOf(context));

@@ -47,7 +47,7 @@ Six, all set on the Worker, none in the repository:
 `TOGGLESLASH_OIDC_CLIENT_ID` and, for a confidential client, `TOGGLESLASH_OIDC_CLIENT_SECRET`, and delete
 `TOGGLESLASH_ADMIN_TOKEN` and `TOGGLESLASH_OPERATOR_PASSWORD`: the Worker then calls the admin API with each
 person's own session token, and the server still keeps its own admin token. Register
-`https://flags.madangryscientist.com/auth/callback` as the redirect URI, and set the server's
+the dashboard's origin followed by `/auth/callback` as the redirect URI, and set the server's
 `TOGGLESLASH_OIDC_AUDIENCE` to the same client id. The server's per-IP rate limit then sees the Worker's
 address for every person.
 

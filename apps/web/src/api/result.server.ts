@@ -26,9 +26,6 @@ export function sessionOf(context: unknown): Session | undefined {
     : undefined;
 }
 
-/** A handler's `context`, which carries the session. */
-export type SessionContext = unknown;
-
 export function failureOf(error: unknown): Failure {
   if (error instanceof SessionEnded) throw error;
   if (error instanceof ApiFailure) return { kind: error.kind, message: error.message };
@@ -36,7 +33,7 @@ export function failureOf(error: unknown): Failure {
 }
 
 /** Ends a user's session on the server (OIDC mode). Never throws: sign-out clears the cookie whatever this does. */
-export async function endSession(context: SessionContext): Promise<void> {
+export async function endSession(context: unknown): Promise<void> {
   const session = sessionOf(context);
   if (session?.mode !== "oidc") return;
   const made = adminApi(session);
@@ -44,7 +41,7 @@ export async function endSession(context: SessionContext): Promise<void> {
 }
 
 export async function mutate(
-  context: SessionContext,
+  context: unknown,
   run: (api: AdminApi) => Promise<void>,
 ): Promise<MutationResult> {
   const made = adminApi(sessionOf(context));
@@ -61,7 +58,7 @@ export async function mutate(
 
 /** Runs a write and keeps what the server answered; a refusal carries the server's own message as `detail`. */
 export async function save<T>(
-  context: SessionContext,
+  context: unknown,
   run: (api: AdminApi) => Promise<T>,
 ): Promise<SaveResult<T>> {
   const made = adminApi(sessionOf(context));

@@ -11,8 +11,10 @@ export const Route = createRootRoute({
     if (location.pathname === "/sign-in") return { signedInEmail: null };
     try {
       return { signedInEmail: (await currentUser()).email };
-    } catch {
-      return { signedInEmail: null };
+    } catch (error) {
+      // Signed out (a 401 the client half of requireSession handles): no email. Anything else goes on.
+      if (error instanceof Response && error.status === 401) return { signedInEmail: null };
+      throw error;
     }
   },
   head: () => ({

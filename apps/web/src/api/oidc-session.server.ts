@@ -26,7 +26,7 @@ export async function createSession(settings: OidcSettings, idToken: string): Pr
       headers: {
         accept: "application/json",
         "content-type": "application/json",
-        ...(settings.access === undefined
+        ...(settings.access === undefined || settings.access === "half"
           ? {}
           : {
               "cf-access-client-id": settings.access.clientId,

@@ -23,7 +23,8 @@ export interface OidcSettings {
   clientSecret: string | undefined;
   /** The admin API's base URL, where `POST /api/v1/sessions` turns an ID token into a session. */
   apiUrl: string | undefined;
-  access: { clientId: string; clientSecret: string } | undefined;
+  /** "half" when only one of the two Access variables is set: a configuration problem, so nothing is sent. */
+  access: { clientId: string; clientSecret: string } | "half" | undefined;
   fetch: Fetch;
 }
 

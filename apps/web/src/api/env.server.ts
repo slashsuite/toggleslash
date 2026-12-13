@@ -13,13 +13,12 @@ export const seams: { fetch: (input: string, init: RequestInit) => Promise<Respo
   fetch: (input, init) => fetch(input, init),
 };
 
-/** The Access service token, when both halves are set. */
-function access(): { clientId: string; clientSecret: string } | undefined {
+/** The Access service token: both halves, neither, or only one (a configuration problem). */
+function access(): { clientId: string; clientSecret: string } | "half" | undefined {
   const clientId = text("TOGGLESLASH_ACCESS_CLIENT_ID");
   const clientSecret = text("TOGGLESLASH_ACCESS_CLIENT_SECRET");
-  return clientId !== undefined && clientSecret !== undefined
-    ? { clientId, clientSecret }
-    : undefined;
+  if (clientId !== undefined && clientSecret !== undefined) return { clientId, clientSecret };
+  return clientId === undefined && clientSecret === undefined ? undefined : "half";
 }
 
 /**
@@ -51,16 +50,26 @@ export function authSecrets(): AuthSecrets {
 
 /**
  * The admin API client for this request, or why there is none. The only place the token and the Access
- * service token are read. With a user's session (OIDC mode) every call carries that session's token, and the
- * admin token is never read, even when it is set.
+ * service token are read. In OIDC mode every call carries the user's session token, and the admin token is
+ * never read, even when it is set: a call with no user session is refused here, before anything is sent.
  */
 export function adminApi(
   session?: Session,
 ): { ok: true; api: AdminApi } | { ok: false; failure: Failure } {
-  const oidc = session?.mode === "oidc";
+  const oidc = authSecrets().oidc !== undefined;
+  if (oidc && session?.mode !== "oidc") {
+    return {
+      ok: false,
+      failure: {
+        kind: "unconfigured",
+        message: "No signed-in user made this call.",
+        signIn: "oidc",
+      },
+    };
+  }
   const read = readConnection({
     url: Reflect.get(env, "TOGGLESLASH_API_URL"),
-    token: oidc ? session.token : Reflect.get(env, "TOGGLESLASH_ADMIN_TOKEN"),
+    token: session?.mode === "oidc" ? session.token : Reflect.get(env, "TOGGLESLASH_ADMIN_TOKEN"),
     accessClientId: Reflect.get(env, "TOGGLESLASH_ACCESS_CLIENT_ID"),
     accessClientSecret: Reflect.get(env, "TOGGLESLASH_ACCESS_CLIENT_SECRET"),
   });

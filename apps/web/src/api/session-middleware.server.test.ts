@@ -129,6 +129,16 @@ describe("requireSession, server half", () => {
 });
 
 describe("admin calls in OIDC mode", () => {
+  test("with no user session, nothing is sent and the root token is never used", async () => {
+    const seen: string[] = [];
+    seams.fetch = async (url) => {
+      seen.push(url);
+      return new Response("[]", { status: 200 });
+    };
+    expect(adminApi()).toMatchObject({ ok: false, failure: { kind: "unconfigured" } });
+    expect(seen).toEqual([]);
+  });
+
   test("carry the user's token and never the root token, even when it is set", async () => {
     const seen: (string | null)[] = [];
     seams.fetch = async (_url, init) => {

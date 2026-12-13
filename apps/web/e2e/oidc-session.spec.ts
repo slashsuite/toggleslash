@@ -41,3 +41,16 @@ test("a page load after the server ended the session goes to sign-in and clears 
   const cookies = await context.cookies(ORIGIN);
   expect(cookies.map((cookie) => cookie.name)).not.toContain(COOKIE);
 });
+
+test("a server function call after the server ended the session clears the cookie and goes to sign-in", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  expect((await fetch(`${API}/__end-sessions`, { method: "POST" })).ok).toBe(true);
+  // A client-side navigation: its loader calls a server function, not a page load.
+  await page.getByRole("link", { name: "Keys" }).first().click();
+  await expect(page).toHaveURL(/\/sign-in\?returnTo=/);
+  const cookies = await context.cookies(ORIGIN);
+  expect(cookies.map((cookie) => cookie.name)).not.toContain(COOKIE);
+});
