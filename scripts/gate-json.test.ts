@@ -2,59 +2,60 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-type Step = { run?: string; "working-directory"?: string; "continue-on-error"?: boolean };
-type Job = { steps: Step[]; "continue-on-error"?: boolean; if?: string };
-
 const root = join(import.meta.dirname, "..");
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
 function workflow(name: string) {
-  return Bun.YAML.parse(readFileSync(join(root, ".github/workflows", name), "utf8")) as {
-    on: unknown;
-    jobs: Record<string, Job>;
+  const data = Bun.YAML.parse(readFileSync(join(root, ".github/workflows", name), "utf8"));
+  if (!isRecord(data) || !isRecord(data.jobs)) throw new Error(`Missing jobs in ${name}`);
+  return { on: data.on, jobs: data.jobs };
+}
+
+function readJob(job: unknown) {
+  if (!isRecord(job) || !Array.isArray(job.steps)) throw new Error("Missing job steps");
+  const steps: unknown[] = job.steps;
+  const runs = steps.flatMap((step) => {
+    if (!isRecord(step)) throw new Error("Invalid step");
+    if (typeof step.uses === "string") return [];
+    if (typeof step.run !== "string") throw new Error("Missing command");
+    if (step["working-directory"] !== undefined) throw new Error("Expected a root command");
+    return [{ command: step.run.trim(), optional: step["continue-on-error"] === true }];
+  });
+  return {
+    condition: job.if,
+    commands: runs.map((step) => step.command),
+    // Stub shell commands without contacting the registry.
+    passes(exits: Record<string, number>) {
+      return (
+        job["continue-on-error"] === true ||
+        runs.every(({ command, optional }) => optional || (exits[command] ?? 0) === 0)
+      );
+    },
   };
 }
 
-const checks = workflow("ci.yml").jobs.checks;
-const gate = JSON.parse(readFileSync(join(root, "gate.json"), "utf8")) as Job;
+const checks = readJob(workflow("ci.yml").jobs.checks);
+const gate = readJob(JSON.parse(readFileSync(join(root, "gate.json"), "utf8")));
 const reporting = workflow("audit.yml");
-const audit = reporting.jobs.audit;
-if (!checks || !audit) throw new Error("Missing checks or audit job");
-
-// Setup actions have no run command. Stub only the shell steps, without contacting the registry.
-function commands(job: Job) {
-  return job.steps.flatMap((step) => (step.run === undefined ? [] : [step.run.trim()]));
-}
-
-function passes(job: Job, exits: Record<string, number>) {
-  return (
-    job["continue-on-error"] === true ||
-    job.steps.every(
-      (step) =>
-        step.run === undefined ||
-        (exits[step.run.trim()] ?? 0) === 0 ||
-        step["continue-on-error"] === true,
-    )
-  );
-}
+const audit = readJob(reporting.jobs.audit);
 
 test("gate.json runs what CI's checks job runs, in the same order from the root", () => {
-  for (const step of checks.steps) {
-    if (step.run !== undefined) expect(step["working-directory"]).toBeUndefined();
-  }
-  expect(commands(gate)).toEqual(commands(checks));
+  expect(gate.commands).toEqual(checks.commands);
 });
 
 test("advisories leave both gates green and test failures block both", () => {
   for (const job of [checks, gate]) {
-    expect(commands(job)).not.toContain("bun run audit");
-    expect(passes(job, { "bun run audit": 1, "bun audit": 1 })).toBe(true);
-    expect(passes(job, { "bun run test": 1 })).toBe(false);
+    expect(job.commands).not.toContain("bun run audit");
+    expect(job.passes({ "bun run audit": 1, "bun audit": 1 })).toBe(true);
+    expect(job.passes({ "bun run test": 1 })).toBe(false);
   }
 });
 
 test("daily and manual audits on main fail visibly on advisories", () => {
   expect(reporting.on).toEqual({ schedule: [{ cron: "37 5 * * *" }], workflow_dispatch: null });
-  expect(audit.if).toBe("github.ref == 'refs/heads/main'");
-  expect(commands(audit)).toEqual(["bun install --frozen-lockfile", "bun run audit"]);
-  expect(passes(audit, {})).toBe(true);
-  expect(passes(audit, { "bun run audit": 1 })).toBe(false);
+  expect(audit.condition).toBe("github.ref == 'refs/heads/main'");
+  expect(audit.commands).toEqual(["bun install --frozen-lockfile", "bun run audit"]);
+  expect(audit.passes({})).toBe(true);
+  expect(audit.passes({ "bun run audit": 1 })).toBe(false);
 });
