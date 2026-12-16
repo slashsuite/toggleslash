@@ -85,12 +85,12 @@ Start with a boolean flag whose variations are `[true, false]`.
 config="$BASE/api/v1/projects/shop/flags/checkout/environments/prod"
 auth="Authorization: Bearer $WRITE_TOKEN"
 version=$(curl -fsS -H "$auth" "$config" | jq -er .version)
-curl -fsS -H "$auth" -H "If-Match: $version" "$config/guards" --json '{
+guardId=$(curl -fsS -H "$auth" -H "If-Match: $version" "$config/guards" --json '{
   "on":true,"offVariation":1,"targets":[],"prerequisites":[],"rules":[],
   "fallthrough":{"rollout":{"variations":[
     {"variation":0,"weight":25000},{"variation":1,"weight":75000}
   ]}}
-}'
+}' | jq -er .guardId)
 ```
 
 This POST accepts the same whole config and version (body or `If-Match`) as PUT.
