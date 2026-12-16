@@ -74,3 +74,39 @@ Everything listens on loopback only.
 4. Do the same from the dashboard (sign in, pick `shop` and `dev`, toggle the flag).
 5. Flip a flag and watch the **In the browser** table follow with no reload: the browser SDK is told by the change signal and evaluates again.
 6. After a few seconds, open `new-checkout` in the dashboard: its usage shows the counts this app sent.
+
+## Swap OpenFeature providers at startup
+
+The isolated sample in [src/openfeature](src/openfeature) uses the shop's `new-checkout`
+flag. A free shopper gets the default (`false`) and a pro shopper matches the segment
+(`true`). The original shop still runs directly on the SDKs.
+
+On the server, change the call to [startServerFlags](src/openfeature/start-server.ts).
+The [checkout code](src/openfeature/server.ts) passes a shopper on each read.
+
+```diff
+-const close = await startServerFlags();
++const close = await startServerFlags({ url, sdkKey });
+ const checkout = await newCheckout(targetingKey, plan);
+```
+
+In the browser, [startWebFlags](src/openfeature/start-web.ts) sets the shopper context
+before registering the provider. The [checkout code](src/openfeature/web.ts) reads synchronously.
+
+```diff
+-const close = await startWebFlags(shopper);
++const close = await startWebFlags(shopper, { url, clientKey, sign: () => signature });
+ const checkout = newCheckout();
+```
+
+Here `shopper` contains `targetingKey`, `plan` and `country`. The shop's server signs
+that one shopper for the page. Only the signature and client key go to the browser.
+Both examples use `checkout.value`. Call `await close()` at shutdown in a `finally`
+block to close OpenFeature and its provider.
+
+From the repo root, run `bun run test` for the in-memory examples and provider packages.
+With .NET and Chromium installed, `bun run test:e2e` checks the server against a fresh
+local seed and `bun run test:stack` runs the browser comparison in Chromium. The browser
+test substitutes the sample for the shop's browser bundle on that test page only.
+Both tests check that closing cancels polling. Both platforms also check that their respective
+streams are aborted.

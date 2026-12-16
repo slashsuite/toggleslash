@@ -1,12 +1,14 @@
 import { join } from "node:path";
 
 /**
- * Builds `src/browser.ts` and what it imports into one ESM file for the page, in memory. Nothing is
+ * Builds the entry (by default `src/browser.ts`) and what it imports into one ESM file for the page, in memory. Nothing is
  * written to disk. Throws with the bundler's messages when the build fails, so startup stops.
  */
-export async function buildBrowserBundle(): Promise<string> {
+export async function buildBrowserBundle(
+  entry = join(import.meta.dirname, "browser.ts"),
+): Promise<string> {
   const result = await Bun.build({
-    entrypoints: [join(import.meta.dirname, "browser.ts")],
+    entrypoints: [entry],
     target: "browser",
     format: "esm",
     minify: false,
