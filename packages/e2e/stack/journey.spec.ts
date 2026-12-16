@@ -87,3 +87,31 @@ test("a rule made in the dashboard reaches the shop through the stream", async (
     await expect(browserCell(free, FLAG, "value")).toHaveText("false");
   });
 });
+
+async function browserSample() {
+  const bundle = await Bun.build({
+    entrypoints: [
+      new URL("../../../apps/example/test/openfeature-browser.ts", import.meta.url).pathname,
+    ],
+    target: "browser",
+  });
+  const [script] = bundle.outputs;
+  if (!bundle.success || !script) throw new Error(bundle.logs.map(String).join("\n"));
+  return script.text();
+}
+
+test("swaps the browser OpenFeature provider at startup and closes both clients", async ({
+  page,
+}) => {
+  const body = await browserSample();
+  const { exampleUrl } = stackInfo();
+  await page.route(exampleUrl + "/browser.js", async (route) => {
+    await route.fulfill({ contentType: "text/javascript", body });
+  });
+  await page.goto(exampleUrl + "/?user=free-user");
+  await expect(page.getByText("Memory false TARGETING_MATCH", { exact: true })).toBeVisible();
+  await expect(page.getByText("ToggleSlash false DEFAULT", { exact: true })).toBeVisible();
+  await page.goto(exampleUrl + "/?user=pro-user");
+  await expect(page.getByText("Memory true TARGETING_MATCH", { exact: true })).toBeVisible();
+  await expect(page.getByText("ToggleSlash true TARGETING_MATCH", { exact: true })).toBeVisible();
+});

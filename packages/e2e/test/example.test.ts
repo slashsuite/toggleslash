@@ -1,3 +1,6 @@
+import { startServerFlags } from "../../../apps/example/src/openfeature/start-server.ts";
+import { newCheckout } from "../../../apps/example/src/openfeature/server.ts";
+import { observePolling } from "../../../apps/example/test/example-clock.ts";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -98,6 +101,37 @@ describe.skipIf(skip)("the example app, the seed and the real server", () => {
       } finally {
         rmSync(scratch, { recursive: true, force: true });
       }
+    }
+  });
+
+  it("swaps the server OpenFeature provider at startup and cancels polling on close", async () => {
+    const { options, pending } = observePolling();
+    async function read(startup?: Parameters<typeof startServerFlags>[0]) {
+      const close = await startServerFlags(startup);
+      try {
+        const free = await newCheckout("free-user", "free");
+        const pro = await newCheckout("pro-user", "pro");
+        expect(free.errorCode).toBeUndefined();
+        expect(pro.errorCode).toBeUndefined();
+        expect(pending.size).toBe(startup ? 1 : 0);
+        return { free, pro };
+      } finally {
+        await close();
+      }
+    }
+    const memory = await read();
+    const local = await read({
+      url: server?.url ?? "",
+      sdkKey: serverKey,
+      stream: false,
+      ...options,
+    });
+    expect(pending.size).toBe(0);
+    expect(local.free.reason).toBe("DEFAULT");
+    expect(local.pro.reason).toBe("TARGETING_MATCH");
+    for (const { free, pro } of [memory, local]) {
+      expect(free.value).toBe(false);
+      expect(pro.value).toBe(true);
     }
   });
 
