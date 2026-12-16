@@ -9,7 +9,7 @@ All seven packages share one version. Choose the largest change required by
 any package relative to the last stable release.
 
 - **Major** for an incompatible change, such as removing an export, requiring
-  a new option, dropping a supported peer version or changing a documented
+  a new option, dropping a supported runtime or peer version, or changing a documented
   fallback, exit code or JSON field in a way that breaks callers.
 - **Minor** for compatible additions, such as a new command or an optional
   setting that preserves existing behavior when omitted. Deprecate here and
@@ -39,7 +39,8 @@ this contract. It applies only to these npm packages.
 ## Before a release
 
 1. Have the maintainer confirm the public surface, including whether to
-   support all `@slashsuite/toggleslash-sdk/shared` helpers as proposed.
+   support all `@slashsuite/toggleslash-sdk/shared` helpers and whether to
+   keep the server HTTP API outside this npm compatibility policy.
    Resolve any open API or dependency decisions before tagging.
 2. Run the repository checks and `bun run test`. With .NET and Chromium
    available, run `bun run test:e2e` and `bun run test:stack`. Check the
@@ -57,8 +58,10 @@ this contract. It applies only to these npm packages.
    the SDK's `dist/shared.js`, matching declarations and the CLI bin at
    `dist/index.js`.
 4. In a fresh consumer outside the workspace, use `npm install --offline`
-   with an empty cache and explicit local paths to all seven archives and
-   compatible cached OpenFeature and OpenTelemetry peer archives. Check
+   with an empty cache. Pass explicit local paths to all seven archives and
+   every peer archive, including transitive peers. Supply compatible versions
+   of `@openfeature/core`, `@openfeature/server-sdk`, `@openfeature/web-sdk`
+   and `@opentelemetry/api`. Check
    `npm ls --all` and each resolved path and version. Import the engine,
    server SDK, shared helpers, server provider and tracing hooks. Run
    `node_modules/.bin/toggleslash --help` and `--version`. Bundle the
