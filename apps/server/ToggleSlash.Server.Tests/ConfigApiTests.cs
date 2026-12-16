@@ -140,6 +140,7 @@ public sealed class ConfigApiTests : IDisposable
         await ExpectBadRequest(await server.Post(path + "/guards", Body(3)));
         await ExpectBadRequest(await server.Post(path + "/guards", Body(3, ("fallthrough", """{"rollout":{"variations":[]}}"""))));
         await ApiServer.Expect(HttpStatusCode.Conflict, await server.Post(path + "/guards", Rollout(1)));
+        await ApiServer.Expect(HttpStatusCode.Conflict, await server.Post($"{path}/guards/{Guid.Empty}/alarm"));
         await ApiServer.Expect(HttpStatusCode.Conflict, await server.Post(Config("checkout", "staging") + second));
         await ApiServer.Expect(HttpStatusCode.Conflict, await server.Post(path + first));
         Assert.Equal(before, await Ruleset(server, reader));

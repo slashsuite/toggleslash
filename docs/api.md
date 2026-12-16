@@ -106,7 +106,7 @@ curl -fsS -X POST -H "$auth" "$config/guards/$guardId/alarm"
 
 A 204 means the server restored the entire prior targeting as version 3 or
 already handled this alarm. Retries never repeat the write. A later edit,
-a replacement guard, a mismatched config or a now-invalid saved reference
+a replacement guard, an unknown guard ID, a mismatched config or a now-invalid saved reference
 returns 409 without changing targeting. A missing flag or environment returns
 404. Each replacement guard protects only its own version and saves the
 targeting immediately before it. Look for `guarded` and `restored` events

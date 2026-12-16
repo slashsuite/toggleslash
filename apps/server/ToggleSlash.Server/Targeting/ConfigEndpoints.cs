@@ -167,7 +167,8 @@ public static class ConfigEndpoints
             Previous = JsonSerializer.Serialize(Describe(config)),
         };
         database.RolloutGuards.Add(guard);
-        return await Replace(database, http, found, request, expected.Value, AuditAction.Guarded, transaction, notifier, cancellation, guard);
+        return await Replace(database, http, found, request, expected.Value, AuditAction.Guarded, transaction, notifier, cancellation,
+            Results.Json(new GuardResponse(guard.Id, guard.Version)));
     }
 
     private static async Task<IResult> Alarm(
@@ -201,7 +202,7 @@ public static class ConfigEndpoints
             return Failures.Conflict(invalid);
         }
         guard.Previous = null;
-        return await Replace(database, http, found, previous, guard.Version, AuditAction.Restored, transaction, notifier, cancellation, guard);
+        return await Replace(database, http, found, previous, guard.Version, AuditAction.Restored, transaction, notifier, cancellation, Results.NoContent());
     }
 
     private static async Task<string?> ValidationProblem(
@@ -221,7 +222,7 @@ public static class ConfigEndpoints
     private static async Task<IResult> Replace(
         ToggleSlashDbContext database, HttpContext http, Found found, PutConfigRequest request, long expected,
         string action, IDbContextTransaction transaction, RulesetNotifier notifier, CancellationToken cancellation,
-        RolloutGuard? guard = null)
+        IResult? success = null)
     {
         var config = found.Config!;
         var targets = Serialize(request.Targets);
@@ -240,7 +241,7 @@ public static class ConfigEndpoints
                 .SetProperty(c => c.Rules, rules)
                 .SetProperty(c => c.Fallthrough, fallthrough)
                 .SetProperty(c => c.Version, c => c.Version + 1), cancellation);
-        return await Saved(database, http, found, saved, expected, action, transaction, notifier, cancellation, guard);
+        return await Saved(database, http, found, saved, expected, action, transaction, notifier, cancellation, success);
     }
 
     /// <summary>
@@ -297,7 +298,7 @@ public static class ConfigEndpoints
         long expected,
         string action,
         IDbContextTransaction transaction,
-        RulesetNotifier notifier, CancellationToken cancellation, RolloutGuard? guard = null)
+        RulesetNotifier notifier, CancellationToken cancellation, IResult? success = null)
     {
         var current = await database.FlagEnvironmentConfigs.AsNoTracking().SingleAsync(c => c.Id == found.Config!.Id, cancellation);
         if (rows == 0)
@@ -315,11 +316,7 @@ public static class ConfigEndpoints
         await database.SaveChangesAsync(cancellation);
         await transaction.CommitAsync(cancellation);
         notifier.Changed(found.Environment.Id);
-        if (guard is null)
-        {
-            return Respond(http, current);
-        }
-        return guard.Previous is null ? Results.NoContent() : Results.Json(new GuardResponse(guard.Id, guard.Version));
+        return success ?? Respond(http, current);
     }
 
     private sealed record Found(IResult? Problem, Project? Project, ProjectEnvironment? Environment, Flag? Flag, FlagEnvironmentConfig? Config);
