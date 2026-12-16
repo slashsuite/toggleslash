@@ -1,3 +1,4 @@
+import { buildBrowserBundle } from "../../../apps/example/src/bundle.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { SEED_ENV, SEED_PROJECT } from "../src/seed.ts";
 import { SKIP_ENV, hydrated, signedInState, stackInfo } from "./setup.ts";
@@ -88,22 +89,12 @@ test("a rule made in the dashboard reaches the shop through the stream", async (
   });
 });
 
-async function browserSample() {
-  const bundle = await Bun.build({
-    entrypoints: [
-      new URL("../../../apps/example/test/openfeature-browser.ts", import.meta.url).pathname,
-    ],
-    target: "browser",
-  });
-  const [script] = bundle.outputs;
-  if (!bundle.success || !script) throw new Error(bundle.logs.map(String).join("\n"));
-  return script.text();
-}
-
 test("swaps the browser OpenFeature provider at startup and closes both clients", async ({
   page,
 }) => {
-  const body = await browserSample();
+  const body = await buildBrowserBundle(
+    new URL("../../../apps/example/test/openfeature-browser.ts", import.meta.url).pathname,
+  );
   const { exampleUrl } = stackInfo();
   await page.route(exampleUrl + "/browser.js", async (route) => {
     await route.fulfill({ contentType: "text/javascript", body });

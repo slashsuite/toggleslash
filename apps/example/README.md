@@ -108,5 +108,5 @@ From the repo root, run `bun run test` for the in-memory examples and provider p
 With .NET and Chromium installed, `bun run test:e2e` checks the server against a fresh
 local seed and `bun run test:stack` runs the browser comparison in Chromium. The browser
 test substitutes the sample for the shop's browser bundle on that test page only.
-Both tests check that closing cancels polling. The browser also checks that the change
-stream is aborted.
+Both tests check that closing cancels polling. Both platforms also check that their respective
+streams are aborted.

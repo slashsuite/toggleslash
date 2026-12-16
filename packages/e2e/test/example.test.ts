@@ -135,6 +135,28 @@ describe.skipIf(skip)("the example app, the seed and the real server", () => {
     }
   });
 
+  it("closes the default OpenFeature server stream", async () => {
+    const streams: AbortSignal[] = [];
+    const close = await startServerFlags({
+      url: server?.url ?? "",
+      sdkKey: serverKey,
+      async fetch(input, init) {
+        const response = await fetch(input, init);
+        if (input.endsWith("/sdk/v1/stream") && response.ok && init?.signal) {
+          streams.push(init.signal);
+        }
+        return response;
+      },
+    });
+    try {
+      await until("an open ruleset stream", () => streams.some((signal) => !signal.aborted));
+      expect((await newCheckout("pro-user", "pro")).value).toBe(true);
+    } finally {
+      await close();
+    }
+    expect(streams.every((signal) => signal.aborted)).toBe(true);
+  });
+
   it("serves a different new-checkout to a free user and a pro user, and every flag from the server", async () => {
     const free = await state("free-user");
     const pro = await state("pro-user");
