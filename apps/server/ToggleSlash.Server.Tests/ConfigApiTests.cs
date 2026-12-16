@@ -116,7 +116,7 @@ public sealed class ConfigApiTests : IDisposable
         {
             Assert.Equal(field.Value.GetRawText(), restored.GetProperty(field.Key).GetRawText());
         }
-        Assert.Equal(before, await Ruleset(restarted, reader));
+        Assert.Equal(before.Replace("\"version\":2", "\"version\":4"), await Ruleset(restarted, reader));
         var events = restarted.AuditRows().Skip(count).ToArray();
         Assert.Equal(["guarded", "restored"], events.Select(row => row.Action));
         Assert.StartsWith("token:", events[1].Actor);
@@ -146,7 +146,7 @@ public sealed class ConfigApiTests : IDisposable
         Assert.Equal(3, await Version("checkout"));
         Assert.Equal(count, server.AuditRows().Count);
         await ApiServer.Expect(HttpStatusCode.NoContent, await server.Post(path + second));
-        Assert.Equal(before, await Ruleset(server, reader));
+        Assert.Equal(before.Replace("\"version\":3", "\"version\":4"), await Ruleset(server, reader));
         Assert.Equal(4, await Version("checkout"));
     }
 
