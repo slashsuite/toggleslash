@@ -691,8 +691,12 @@
       "name": "Guarded rollouts",
       "description": "Watch metrics during a rollout and pause or roll back on a regression.",
       "toggleslash": {
-        "status": "no",
-        "evidence": []
+        "status": "partial",
+        "evidence": [
+          "api:/api/v1/projects/{project}/flags/{flag}/environments/{env}/guards",
+          "api:/api/v1/projects/{project}/flags/{flag}/environments/{env}/guards/{guardId}/alarm",
+          "doc:docs/api.md"
+        ]
       },
       "competitors": {
         "launchdarkly": "yes",

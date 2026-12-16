@@ -70,3 +70,44 @@ replaces them. The ruleset carries each list only when it is not empty.
 Every write is recorded in the audit trail, newest first, with the actor, the entity, the action and the
 `before` and `after` state.
 
+
+## Guard a percentage rollout
+
+Suppose the fictional shop wants to try a new checkout for 25% of shoppers in
+`prod`. Its monitor measures checkout errors and decides when to call the alarm.
+ToggleSlash does not collect that signal, choose a threshold or schedule increases.
+
+Set `BASE` to the server URL and `WRITE_TOKEN` to an expiring project token with
+write permission for `shop`. This permission covers other writes in that project too.
+Start with a boolean flag whose variations are `[true, false]`.
+
+```sh
+config="$BASE/api/v1/projects/shop/flags/checkout/environments/prod"
+auth="Authorization: Bearer $WRITE_TOKEN"
+version=$(curl -fsS -H "$auth" "$config" | jq -er .version)
+curl -fsS -H "$auth" -H "If-Match: $version" "$config/guards" --json '{
+  "on":true,"offVariation":1,"targets":[],"prerequisites":[],"rules":[],
+  "fallthrough":{"rollout":{"variations":[
+    {"variation":0,"weight":25000},{"variation":1,"weight":75000}
+  ]}}
+}'
+```
+
+This POST accepts the same whole config and version (body or `If-Match`) as PUT.
+It requires a rollout in a rule or the fallthrough. A missing rollout returns 400.
+For version 1 the response looks like
+`{"guardId":"d98a3421-57af-43aa-9448-42bcbef9e9d1","guardedVersion":2}`.
+Give the monitor that rollout's specific URL using the returned ID. On breach
+it sends an authenticated POST with an empty body.
+
+```sh
+curl -fsS -X POST -H "$auth" "$config/guards/$guardId/alarm"
+```
+
+A 204 means the server restored the entire prior targeting as version 3 or
+already handled this alarm. Retries never repeat the write. A later edit,
+a replacement guard, a mismatched config or a now-invalid saved reference
+returns 409 without changing targeting. A missing flag or environment returns
+404. Each replacement guard protects only its own version and saves the
+targeting immediately before it. Look for `guarded` and `restored` events
+in the flag config audit trail.
