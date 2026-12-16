@@ -1,6 +1,6 @@
 # ToggleSlash facts
 
-Checked against main at 82179de on 2026-12-16.
+Checked against main at d4f2cd7 on 2026-12-16.
 
 ## What it is
 ToggleSlash is a feature flag service you run yourself: it decides which users see which version of a feature, and you change those decisions from a command line or a web dashboard while the application runs. It is early (alpha), and its npm packages are at version 0.2.0.
