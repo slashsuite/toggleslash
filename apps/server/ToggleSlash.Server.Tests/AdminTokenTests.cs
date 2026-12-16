@@ -49,6 +49,8 @@ public sealed class AdminTokenTests : IDisposable
         ["GET /api/v1/projects/{project}/flags/{flag}/environments/{env}"] = new(true, true, true, true, true),
         ["PUT /api/v1/projects/{project}/flags/{flag}/environments/{env}"] = new(false, true, false, true, true),
         ["POST /api/v1/projects/{project}/flags/{flag}/environments/{env}/toggle"] = new(false, true, false, true, true),
+        ["POST /api/v1/projects/{project}/flags/{flag}/environments/{env}/guards"] = new(false, true, false, true, true),
+        ["POST /api/v1/projects/{project}/flags/{flag}/environments/{env}/guards/{guardId:guid}/alarm"] = new(false, true, false, true, true),
         ["GET /api/v1/projects/{project}/flags/{flag}/history"] = new(true, true, true, true, true),
         ["GET /api/v1/projects/{project}/flags/{flag}/usage"] = new(true, true, true, true, true),
         ["GET /api/v1/projects/{project}/tokens"] = new(false, false, false, false, false),
@@ -114,6 +116,7 @@ public sealed class AdminTokenTests : IDisposable
             .Replace("{env}", changesTheEnvironment ? "absent" : "prod")
             .Replace("{flag}", "absent")
             .Replace("{segment}", "absent")
+            .Replace("{guardId:guid}", Guid.Empty.ToString())
             .Replace("{hash}", "absent")
             .Replace("{id:long}", "999999")
             .Replace("{email}", "absent@example.test");
