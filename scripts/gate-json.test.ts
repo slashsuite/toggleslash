@@ -2,41 +2,59 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// gate.json at the root lists the steps a local gate runs. It must run what CI's checks job runs (the
-// job the required gate job waits on), in the same order, so a change to one without the other fails
-// here. Machine setup is not a gate step; in the checks job every setup step is a `uses:` step, which
-// has no run line, so this set is empty.
-const machineSetup = new Set<string>();
+type Step = { run?: string; "working-directory"?: string; "continue-on-error"?: boolean };
+type Job = { steps: Step[]; "continue-on-error"?: boolean; if?: string };
 
 const root = join(import.meta.dirname, "..");
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-
-function ciRuns(): string[] {
-  const ci: unknown = Bun.YAML.parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"));
-  const jobs = isRecord(ci) ? ci.jobs : undefined;
-  const checks = isRecord(jobs) ? jobs.checks : undefined;
-  if (!isRecord(checks)) throw new Error("ci.yml has no checks job");
-  const runs = list(checks.steps).filter(
-    (s): s is Record<string, unknown> & { run: string } =>
-      isRecord(s) && typeof s.run === "string" && !machineSetup.has(s.run.trim()),
-  );
-  // gate.json runs every step from the root, so a CI step with its own directory would not match.
-  const elsewhere = runs.filter((s) => s["working-directory"] !== undefined).map((s) => s.run);
-  expect(elsewhere).toEqual([]);
-  return runs.map((s) => s.run.trim());
+function workflow(name: string) {
+  return Bun.YAML.parse(readFileSync(join(root, ".github/workflows", name), "utf8")) as {
+    on: unknown;
+    jobs: Record<string, Job>;
+  };
 }
 
-function gateRuns(): string[] {
-  const gate: unknown = JSON.parse(readFileSync(join(root, "gate.json"), "utf8"));
-  return list(isRecord(gate) ? gate.steps : undefined).map((s) =>
-    isRecord(s) && typeof s.run === "string" ? s.run : "",
+const checks = workflow("ci.yml").jobs.checks;
+const gate = JSON.parse(readFileSync(join(root, "gate.json"), "utf8")) as Job;
+const reporting = workflow("audit.yml");
+const audit = reporting.jobs.audit;
+if (!checks || !audit) throw new Error("Missing checks or audit job");
+
+// Setup actions have no run command. Stub only the shell steps, without contacting the registry.
+function commands(job: Job) {
+  return job.steps.flatMap((step) => (step.run === undefined ? [] : [step.run.trim()]));
+}
+
+function passes(job: Job, exits: Record<string, number>) {
+  return (
+    job["continue-on-error"] === true ||
+    job.steps.every(
+      (step) =>
+        step.run === undefined ||
+        (exits[step.run.trim()] ?? 0) === 0 ||
+        step["continue-on-error"] === true,
+    )
   );
 }
 
-test("gate.json runs what CI's checks job runs, in the same order", () => {
-  const ci = ciRuns();
-  expect(ci.length).toBeGreaterThan(0);
-  expect(gateRuns()).toEqual(ci);
+test("gate.json runs what CI's checks job runs, in the same order from the root", () => {
+  for (const step of checks.steps) {
+    if (step.run !== undefined) expect(step["working-directory"]).toBeUndefined();
+  }
+  expect(commands(gate)).toEqual(commands(checks));
+});
+
+test("advisories leave both gates green and test failures block both", () => {
+  for (const job of [checks, gate]) {
+    expect(commands(job)).not.toContain("bun run audit");
+    expect(passes(job, { "bun run audit": 1, "bun audit": 1 })).toBe(true);
+    expect(passes(job, { "bun run test": 1 })).toBe(false);
+  }
+});
+
+test("daily and manual audits on main fail visibly on advisories", () => {
+  expect(reporting.on).toEqual({ schedule: [{ cron: "37 5 * * *" }], workflow_dispatch: null });
+  expect(audit.if).toBe("github.ref == 'refs/heads/main'");
+  expect(commands(audit)).toEqual(["bun install --frozen-lockfile", "bun run audit"]);
+  expect(passes(audit, {})).toBe(true);
+  expect(passes(audit, { "bun run audit": 1 })).toBe(false);
 });
