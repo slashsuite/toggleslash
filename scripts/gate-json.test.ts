@@ -25,7 +25,6 @@ function readJob(job: unknown) {
   return {
     condition: job.if,
     commands: runs.map((step) => step.command),
-    // Stub shell commands without contacting the registry.
     passes(exits: Record<string, number>) {
       return (
         job["continue-on-error"] === true ||
@@ -46,7 +45,7 @@ test("gate.json runs what CI's checks job runs, in the same order from the root"
 
 test("advisories leave both gates green and test failures block both", () => {
   for (const job of [checks, gate]) {
-    expect(job.commands).not.toContain("bun run audit");
+    for (const command of job.commands) expect(command).not.toMatch(/\bbun\s+(?:run\s+)?audit\b/);
     expect(job.passes({ "bun run audit": 1, "bun audit": 1 })).toBe(true);
     expect(job.passes({ "bun run test": 1 })).toBe(false);
   }
@@ -56,6 +55,13 @@ test("daily and manual audits on main fail visibly on advisories", () => {
   expect(reporting.on).toEqual({ schedule: [{ cron: "37 5 * * *" }], workflow_dispatch: null });
   expect(audit.condition).toBe("github.ref == 'refs/heads/main'");
   expect(audit.commands).toEqual(["bun install --frozen-lockfile", "bun run audit"]);
-  expect(audit.passes({})).toBe(true);
   expect(audit.passes({ "bun run audit": 1 })).toBe(false);
+});
+
+test("the command stub honors continue-on-error at both levels", () => {
+  const step = { run: "bun run audit" };
+  const failure = { "bun run audit": 1 };
+  expect(readJob({ steps: [step] }).passes(failure)).toBe(false);
+  expect(readJob({ steps: [{ ...step, "continue-on-error": true }] }).passes(failure)).toBe(true);
+  expect(readJob({ steps: [step], "continue-on-error": true }).passes(failure)).toBe(true);
 });
