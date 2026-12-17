@@ -1,3 +1,4 @@
+import { buildBrowserBundle } from "../../../apps/example/src/bundle.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { SEED_ENV, SEED_PROJECT } from "../src/seed.ts";
 import { SKIP_ENV, hydrated, signedInState, stackInfo } from "./setup.ts";
@@ -86,4 +87,22 @@ test("a rule made in the dashboard reaches the shop through the stream", async (
     await expect(browserCell(free, FLAG, "reason")).toHaveText("FALLTHROUGH");
     await expect(browserCell(free, FLAG, "value")).toHaveText("false");
   });
+});
+
+test("swaps the browser OpenFeature provider at startup and closes both clients", async ({
+  page,
+}) => {
+  const body = await buildBrowserBundle(
+    new URL("../../../apps/example/test/openfeature-browser.ts", import.meta.url).pathname,
+  );
+  const { exampleUrl } = stackInfo();
+  await page.route(exampleUrl + "/browser.js", async (route) => {
+    await route.fulfill({ contentType: "text/javascript", body });
+  });
+  await page.goto(exampleUrl + "/?user=free-user");
+  await expect(page.getByText("Memory false TARGETING_MATCH", { exact: true })).toBeVisible();
+  await expect(page.getByText("ToggleSlash false DEFAULT", { exact: true })).toBeVisible();
+  await page.goto(exampleUrl + "/?user=pro-user");
+  await expect(page.getByText("Memory true TARGETING_MATCH", { exact: true })).toBeVisible();
+  await expect(page.getByText("ToggleSlash true TARGETING_MATCH", { exact: true })).toBeVisible();
 });

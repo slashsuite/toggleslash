@@ -322,16 +322,26 @@ public sealed class DiagnoseApiTests : IDisposable
     public async Task It_does_not_store_or_log_the_context()
     {
         await Seed();
-        var context = new { key = "diagnosed-person-9917", attributes = new Dictionary<string, object> { ["email"] = "private-9917@example.test" } };
+        const string person = "diagnosed-person-9917";
+        const string privateAttribute = "private-9917";
+        const string missingFlag = "nope-9917";
+        const string email = privateAttribute + "@example.test";
+        var context = new { key = person, attributes = new Dictionary<string, object> { ["email"] = email } };
 
         await ApiServer.Expect(HttpStatusCode.OK, await Admin(new { context }));
         await ApiServer.Expect(HttpStatusCode.OK, await Admin(new { flagKey = "dark-mode", context }));
-        await ApiServer.Expect(HttpStatusCode.BadRequest, await Admin(new { flagKey = "dark-mode", context = new { key = "", attributes = "private-9917@example.test" } }));
-        await ApiServer.Expect(HttpStatusCode.NotFound, await Admin(new { flagKey = "nope-9917", context }));
+        await ApiServer.Expect(HttpStatusCode.BadRequest, await Admin(new { flagKey = "dark-mode", context = new { key = "", attributes = email } }));
+        await ApiServer.Expect(HttpStatusCode.NotFound, await Admin(new { flagKey = missingFlag, context }));
 
-        Assert.DoesNotContain("diagnosed-person-9917", logs.All);
-        Assert.DoesNotContain("private-9917", logs.All);
-        Assert.DoesNotContain("diagnosed-person-9917", string.Join('\n', server.AuditRows().Select(r => r.Everything)));
+        static void AssertNoDiagnosticData(string text)
+        {
+            Assert.DoesNotContain(person, text);
+            Assert.DoesNotContain(privateAttribute, text);
+            Assert.DoesNotContain(missingFlag, text);
+        }
+
+        AssertNoDiagnosticData(logs.All);
+        AssertNoDiagnosticData(string.Join('\n', server.AuditRows().Select(r => r.Everything)));
         using var connection = server.OpenDatabase();
         using var tables = connection.CreateCommand();
         tables.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'";
@@ -352,7 +362,7 @@ public sealed class DiagnoseApiTests : IDisposable
                 for (var i = 0; i < rows.FieldCount; i++)
                 {
                     var text = rows.IsDBNull(i) ? "" : Convert.ToString(rows.GetValue(i)) ?? "";
-                    Assert.DoesNotContain("9917", text);
+                    AssertNoDiagnosticData(text);
                 }
             }
         }

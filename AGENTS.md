@@ -48,11 +48,14 @@ A change is green when all of these pass **from the worktree**:
 bun install                       # FIRST: a fresh worktree has no node_modules
 bun run typecheck                 # moon run :typecheck  (tsc, strict)
 bun run lint                      # moon run :lint  (oxlint --type-aware --deny-warnings + check-slop; server:lint: dotnet format --verify-no-changes), then check-dashes over every tracked file, then knip (knip.json: unused files, exports and dependencies)
-bun run audit                     # bun audit: known advisories in the locked dependencies (CI runs it after install)
 bun run format:check              # oxfmt --check  (`bun run format` fixes)
 bun run parity:check              # the feature parity matrix matches this tree
 bun run test                      # moon run :test  (Vitest under the Bun runtime, and xunit for the server)
 ```
+
+Run `bun run audit` manually to check locked dependencies for known advisories. The separate
+`audit.yml` workflow runs daily at 05:37 UTC and on manual dispatch on `main`. Findings fail that
+workflow without blocking pull requests.
 
 `gate.json` at the root lists the run steps of CI's `checks` job (which the required `gate` job waits on), in the same order, and `scripts/gate-json.test.ts` fails when the two differ.
 

@@ -46,6 +46,8 @@ public static class ConfigEndpoints
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record ToggleRequest(bool? On, long? Version = null);
 
+    public sealed record GuardResponse(Guid GuardId, long GuardedVersion);
+
     public static void MapConfigEndpoints(this IEndpointRouteBuilder routes)
     {
         var configs = routes.MapGroup("/api/v1/projects/{project}/flags/{flag}/environments/{env}")
@@ -60,6 +62,17 @@ public static class ConfigEndpoints
             .WithName("putFlagConfig")
             .Produces<ConfigResponse>()
             .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status404NotFound)
+            .Produces<ApiError>(StatusCodes.Status409Conflict);
+        configs.MapPost("guards", Guard)
+            .WithName("guardRollout")
+            .Produces<GuardResponse>()
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status404NotFound)
+            .Produces<ApiError>(StatusCodes.Status409Conflict);
+        configs.MapPost("guards/{guardId:guid}/alarm", Alarm)
+            .WithName("restoreGuardedRollout")
+            .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiError>(StatusCodes.Status404NotFound)
             .Produces<ApiError>(StatusCodes.Status409Conflict);
         configs.MapPost("toggle", Toggle)
@@ -107,20 +120,110 @@ public static class ConfigEndpoints
             return Failures.BadRequest("A PUT needs the version it replaces: send it in the If-Match header or a \"version\" field.");
         }
 
+        var problem = await ValidationProblem(database, found, request, cancellation);
+        if (problem is not null)
+        {
+            return Failures.BadRequest(problem);
+        }
+
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellation);
+        return await Replace(database, http, found, request, expected.Value, AuditAction.Updated, transaction, notifier, cancellation);
+    }
+
+    private static async Task<IResult> Guard(
+        string project, string flag, string env, PutConfigRequest request,
+        [FromHeader(Name = "If-Match")] string? ifMatch, HttpContext http,
+        ToggleSlashDbContext database, TargetingLock targetingLock, RulesetNotifier notifier, CancellationToken cancellation)
+    {
+        var (expected, problem) = ExpectedVersion(ifMatch, request.Version);
+        if (problem is not null || expected is null)
+        {
+            return Failures.BadRequest(problem ?? "A guarded rollout needs a version or If-Match.");
+        }
+
+        using var held = await targetingLock.Enter(cancellation);
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellation);
+        var found = await Find(database, project, flag, env, cancellation);
+        if (found.Problem is not null)
+        {
+            return found.Problem;
+        }
+        if (await ValidationProblem(database, found, request, cancellation) is { } invalid)
+        {
+            return Failures.BadRequest(invalid);
+        }
+        static bool HasRollout(JsonElement serve) =>
+            serve.TryGetProperty("rollout", out var rollout) && rollout.ValueKind == JsonValueKind.Object;
+        if (!HasRollout(request.Fallthrough!.Value) && !request.Rules!.Value.EnumerateArray().Any(HasRollout))
+        {
+            return Failures.BadRequest("A rule or the fallthrough must contain a percentage rollout.");
+        }
+
+        var config = found.Config!;
+        var guard = new RolloutGuard
+        {
+            ConfigId = config.Id,
+            Version = config.Version + 1,
+            Previous = JsonSerializer.Serialize(Describe(config)),
+        };
+        database.RolloutGuards.Add(guard);
+        return await Replace(database, http, found, request, expected.Value, AuditAction.Guarded, transaction, notifier, cancellation,
+            Results.Json(new GuardResponse(guard.Id, guard.Version)));
+    }
+
+    private static async Task<IResult> Alarm(
+        string project, string flag, string env, Guid guardId, HttpContext http,
+        ToggleSlashDbContext database, TargetingLock targetingLock, RulesetNotifier notifier, CancellationToken cancellation)
+    {
+        using var held = await targetingLock.Enter(cancellation);
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellation);
+        var found = await Find(database, project, flag, env, cancellation);
+        if (found.Problem is not null)
+        {
+            return found.Problem;
+        }
+        var config = found.Config!;
+        var guard = await database.RolloutGuards.SingleOrDefaultAsync(g => g.Id == guardId && g.ConfigId == config.Id, cancellation);
+        if (guard is null)
+        {
+            return Failures.Conflict("This guard does not belong to this config.");
+        }
+        if (guard.Previous is null)
+        {
+            return Results.NoContent();
+        }
+        if (config.Version != guard.Version)
+        {
+            return Failures.Conflict("The config has changed since this rollout.");
+        }
+        var previous = JsonSerializer.Deserialize<PutConfigRequest>(guard.Previous)!;
+        if (await ValidationProblem(database, found, previous, cancellation) is { } invalid)
+        {
+            return Failures.Conflict(invalid);
+        }
+        guard.Previous = null;
+        return await Replace(database, http, found, previous, guard.Version, AuditAction.Restored, transaction, notifier, cancellation, Results.NoContent());
+    }
+
+    private static async Task<string?> ValidationProblem(
+        ToggleSlashDbContext database, Found found, PutConfigRequest request, CancellationToken cancellation)
+    {
         var variationCount = JsonSerializer.Deserialize<List<JsonElement>>(found.Flag!.Variations)!.Count;
         var validator = new TargetingValidator(variationCount);
-        var problem = TargetingValidator.Guard(() => RequiredShape(request)
+        return TargetingValidator.Guard(() => RequiredShape(request)
             ?? OffVariationProblem(request.OffVariation, variationCount)
             ?? validator.Targets(request.Targets)
             ?? validator.Prerequisite(request.Prerequisites)
             ?? validator.Rules(request.Rules)
             ?? validator.Fallthrough(request.Fallthrough))
             ?? await ReferenceProblem(database, found, validator, cancellation);
-        if (problem is not null)
-        {
-            return Failures.BadRequest(problem);
-        }
+    }
 
+    private static async Task<IResult> Replace(
+        ToggleSlashDbContext database, HttpContext http, Found found, PutConfigRequest request, long expected,
+        string action, IDbContextTransaction transaction, RulesetNotifier notifier, CancellationToken cancellation,
+        IResult? success = null)
+    {
         var config = found.Config!;
         var targets = Serialize(request.Targets);
         var prerequisites = Serialize(request.Prerequisites);
@@ -128,7 +231,6 @@ public static class ConfigEndpoints
         var fallthrough = JsonSerializer.Serialize(request.Fallthrough!.Value);
         // The compare-and-set and its event commit together. The targeting lock keeps `config` (read in Find)
         // the row's true "before" whenever the compare-and-set succeeds.
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellation);
         var saved = await database.FlagEnvironmentConfigs
             .Where(c => c.Id == config.Id && c.Version == expected)
             .ExecuteUpdateAsync(set => set
@@ -139,7 +241,7 @@ public static class ConfigEndpoints
                 .SetProperty(c => c.Rules, rules)
                 .SetProperty(c => c.Fallthrough, fallthrough)
                 .SetProperty(c => c.Version, c => c.Version + 1), cancellation);
-        return await Saved(database, http, found, saved, expected.Value, AuditAction.Updated, transaction, notifier, cancellation);
+        return await Saved(database, http, found, saved, expected, action, transaction, notifier, cancellation, success);
     }
 
     /// <summary>
@@ -196,7 +298,7 @@ public static class ConfigEndpoints
         long expected,
         string action,
         IDbContextTransaction transaction,
-        RulesetNotifier notifier, CancellationToken cancellation)
+        RulesetNotifier notifier, CancellationToken cancellation, IResult? success = null)
     {
         var current = await database.FlagEnvironmentConfigs.AsNoTracking().SingleAsync(c => c.Id == found.Config!.Id, cancellation);
         if (rows == 0)
@@ -214,7 +316,7 @@ public static class ConfigEndpoints
         await database.SaveChangesAsync(cancellation);
         await transaction.CommitAsync(cancellation);
         notifier.Changed(found.Environment.Id);
-        return Respond(http, current);
+        return success ?? Respond(http, current);
     }
 
     private sealed record Found(IResult? Problem, Project? Project, ProjectEnvironment? Environment, Flag? Flag, FlagEnvironmentConfig? Config);
