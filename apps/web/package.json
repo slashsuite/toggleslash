@@ -28,7 +28,7 @@
     "wrangler": "^4.173.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.72.1",
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@playwright/test": "catalog:",
     "@tanstack/router-cli": "^1.168.2",
     "@testing-library/dom": "10.4.2",
