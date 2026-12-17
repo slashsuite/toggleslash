@@ -22,8 +22,13 @@
       "name": "@slashsuite/toggleslash-example",
       "version": "0.0.0",
       "dependencies": {
+        "@openfeature/core": "1.12.0",
+        "@openfeature/server-sdk": "1.23.0",
+        "@openfeature/web-sdk": "1.10.0",
         "@slashsuite/toggleslash-sdk": "workspace:*",
         "@slashsuite/toggleslash-sdk-browser": "workspace:*",
+        "@slashsuite/toggleslash-sdk-openfeature": "workspace:*",
+        "@slashsuite/toggleslash-sdk-openfeature-web": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "catalog:",
@@ -1238,7 +1243,7 @@
 
     "scheduler": ["scheduler@0.28.0", "", {}, "sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw=="],
 
-    "semver": ["semver@7.8.5", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA=="],
+    "semver": ["semver@7.8.6", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="],
 
     "seroval": ["seroval@1.7.7", "", {}, "sha512-9OdYsqMLV5RSUNNtkgr6DT2bS/ncba6AqUJx8H7epNJNa0cKNWhQtF5GLRjkF/KuAdvAuRRitWrq86K/v1S/kg=="],
 

@@ -29,7 +29,7 @@ public sealed class StorageTests : IDisposable
         }
 
         Assert.Equal(
-            ["admin_tokens", "api_keys", "audit_events", "environments", "flag_environment_configs", "flag_usage_daily", "flags", "projects", "role_grants", "ruleset_snapshots", "segments", "user_sessions", "users"],
+            ["admin_tokens", "api_keys", "audit_events", "environments", "flag_environment_configs", "flag_usage_daily", "flags", "projects", "role_grants", "rollout_guards", "ruleset_snapshots", "segments", "user_sessions", "users"],
             Tables());
         Assert.Equal(AllMigrations(), AppliedMigrations());
         Assert.Equal("wal", Scalar("PRAGMA journal_mode"));

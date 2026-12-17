@@ -12,6 +12,7 @@ public sealed partial class ToggleSlashDbContext(DbContextOptions<ToggleSlashDbC
     public DbSet<ProjectEnvironment> Environments => Set<ProjectEnvironment>();
     public DbSet<Flag> Flags => Set<Flag>();
     public DbSet<FlagEnvironmentConfig> FlagEnvironmentConfigs => Set<FlagEnvironmentConfig>();
+    public DbSet<RolloutGuard> RolloutGuards => Set<RolloutGuard>();
     public DbSet<Segment> Segments => Set<Segment>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<AdminToken> AdminTokens => Set<AdminToken>();
@@ -59,6 +60,13 @@ public sealed partial class ToggleSlashDbContext(DbContextOptions<ToggleSlashDbC
             config.HasOne<Flag>().WithMany().HasForeignKey(c => c.FlagId);
             config.HasOne<ProjectEnvironment>().WithMany().HasForeignKey(c => c.EnvironmentId);
             config.HasIndex(c => new { c.FlagId, c.EnvironmentId }).IsUnique();
+        });
+
+        modelBuilder.Entity<RolloutGuard>(guard =>
+        {
+            guard.ToTable("rollout_guards");
+            guard.HasOne<FlagEnvironmentConfig>().WithMany().HasForeignKey(g => g.ConfigId);
+            guard.HasIndex(g => new { g.ConfigId, g.Version }).IsUnique();
         });
 
         modelBuilder.Entity<Segment>(segment =>
