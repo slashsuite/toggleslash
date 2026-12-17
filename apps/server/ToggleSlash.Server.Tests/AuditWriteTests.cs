@@ -51,6 +51,15 @@ public sealed class AuditWriteTests : IDisposable
         yield return new("POST /api/v1/projects/{project}/flags/{flag}/restore", () => server.Post($"{Flag}/restore"), HttpStatusCode.OK, "flag", "restored");
         yield return new("PUT /api/v1/projects/{project}/flags/{flag}/environments/{env}", () => server.Put(Config, ConfigBody(1)), HttpStatusCode.OK, "flag_config", "updated");
         yield return new("POST /api/v1/projects/{project}/flags/{flag}/environments/{env}/toggle", () => server.Post($"{Config}/toggle", new { on = false }), HttpStatusCode.OK, "flag_config", "toggled");
+        Guid guardId = default;
+        yield return new("POST /api/v1/projects/{project}/flags/{flag}/environments/{env}/guards", async () =>
+        {
+            var response = await server.Post($"{Config}/guards", ConfigApiTests.Rollout(3));
+            guardId = (await ApiServer.Json(response)).GetProperty("guardId").GetGuid();
+            return response;
+        }, HttpStatusCode.OK, "flag_config", "guarded");
+        yield return new("POST /api/v1/projects/{project}/flags/{flag}/environments/{env}/guards/{guardId:guid}/alarm",
+            () => server.Post($"{Config}/guards/{guardId}/alarm"), HttpStatusCode.NoContent, "flag_config", "restored");
         yield return new("POST /api/v1/projects/{project}/environments/{env}/segments", () => server.Post(Segments, new { key = "beta", included = new[] { "u1" }, excluded = Array.Empty<string>(), rules = Array.Empty<object>() }), HttpStatusCode.Created, "segment", "created");
         yield return new("PUT /api/v1/projects/{project}/environments/{env}/segments/{segment}", () => server.Put($"{Segments}/beta", new { included = new[] { "u2" }, excluded = Array.Empty<string>(), rules = Array.Empty<object>(), version = 1 }), HttpStatusCode.OK, "segment", "updated");
         yield return new("DELETE /api/v1/projects/{project}/environments/{env}/segments/{segment}", () => server.Delete($"{Segments}/beta"), HttpStatusCode.NoContent, "segment", "deleted");

@@ -14,8 +14,8 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Metric | ToggleSlash | LD | Unleash | Flagsmith | GrowthBook | Split | Optimizely | PostHog | ConfigCat |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | ✅ yes | 31 | 65 | 44 | 44 | 42 | 48 | 39 | 38 | 31 |
-| 🟡 partial | 14 | 0 | 14 | 16 | 19 | 12 | 21 | 20 | 19 |
-| ❌ no | 24 | 4 | 11 | 9 | 8 | 9 | 9 | 11 | 19 |
+| 🟡 partial | 15 | 0 | 14 | 16 | 19 | 12 | 21 | 20 | 19 |
+| ❌ no | 23 | 4 | 11 | 9 | 8 | 9 | 9 | 11 | 19 |
 
 ## Matrix
 
@@ -56,7 +56,7 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Percentage rollouts | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Attribute-based rollouts | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | Progressive rollouts | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | 🟡 |
-| Guarded rollouts | ❌ | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | 🟡 | ❌ |
+| Guarded rollouts | 🟡 | ✅ | 🟡 | 🟡 | ✅ | ✅ | ✅ | 🟡 | ❌ |
 
 ### Release
 
@@ -162,7 +162,7 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 | Percentage rollouts | ✅ | `doc:docs/evaluation.md`<br>`test:fixtures/evaluation/rollouts.json` |
 | Attribute-based rollouts | ❌ | none |
 | Progressive rollouts | ❌ | none |
-| Guarded rollouts | ❌ | none |
+| Guarded rollouts | 🟡 | `api:/api/v1/projects/{project}/flags/{flag}/environments/{env}/guards`<br>`api:/api/v1/projects/{project}/flags/{flag}/environments/{env}/guards/{guardId}/alarm`<br>`doc:docs/api.md` |
 
 ### Release
 
