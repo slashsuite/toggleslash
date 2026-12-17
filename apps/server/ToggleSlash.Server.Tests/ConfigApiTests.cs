@@ -59,6 +59,129 @@ public sealed class ConfigApiTests : IDisposable
 
     private static Task ExpectBadRequest(HttpResponseMessage response) => ApiServer.ExpectError(HttpStatusCode.BadRequest, "bad_request", response);
 
+    internal static Dictionary<string, JsonElement> Rollout(long version) => Body(version,
+        ("on", "true"),
+        ("fallthrough", """{"rollout":{"variations":[{"variation":0,"weight":25000},{"variation":1,"weight":75000}]}}"""));
+
+    private async Task<string> Arm(long version)
+    {
+        var response = await server.Post(Config("checkout") + "/guards", Rollout(version));
+        await ApiServer.Expect(HttpStatusCode.OK, response);
+        var receipt = await ApiServer.Json(response);
+        Assert.Equal(version + 1, receipt.GetProperty("guardedVersion").GetInt64());
+        return $"/guards/{receipt.GetProperty("guardId").GetGuid()}/alarm";
+    }
+
+    private async Task<string> RulesetReader()
+    {
+        var key = await server.Post("/api/v1/projects/shop/environments/prod/keys", new { kind = "server", name = "shop" });
+        return "Bearer " + (await ApiServer.Json(key)).GetProperty("key").GetString();
+    }
+
+    private static async Task<string> Ruleset(ApiServer host, string reader)
+    {
+        var response = await host.Send(HttpMethod.Get, "/sdk/v1/ruleset", reader);
+        await ApiServer.Expect(HttpStatusCode.OK, response);
+        return await response.Content.ReadAsStringAsync();
+    }
+
+    [Fact]
+    public async Task A_scoped_alarm_after_restart_restores_every_field_once_and_retries_leave_later_edits_alone()
+    {
+        await Seed("checkout", "base");
+        var path = Config("checkout");
+        var prior = Body(1, ("offVariation", "0"),
+            ("targets", """[{"variation":1,"contextKeys":["shopper"]}]"""),
+            ("prerequisites", """[{"flagKey":"base","variation":0}]"""),
+            ("rules", """[{"clauses":[],"variation":1}]"""),
+            ("fallthrough", """{"variation":1}"""));
+        await ApiServer.Expect(HttpStatusCode.OK, await Put("checkout", prior));
+        var reader = await RulesetReader();
+        var token = await server.Post("/api/v1/projects/shop/tokens", new { name = "alarm", permission = "write", expiresInDays = 1 });
+        var writer = "Bearer " + (await ApiServer.Json(token)).GetProperty("token").GetString();
+        var before = await Ruleset(server, reader);
+        var count = server.AuditRows().Count;
+        var alarm = path + await Arm(2);
+        Assert.Contains("25000", await Ruleset(server, reader));
+        server.Server.Dispose();
+        using var restarted = ApiServer.Sharing(server, _ => { });
+        var deliveries = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => restarted.Send(HttpMethod.Post, alarm, writer)));
+        foreach (var delivery in deliveries)
+        {
+            await ApiServer.Expect(HttpStatusCode.NoContent, delivery);
+        }
+        var restored = await ApiServer.Json(await restarted.Get(path));
+        prior["version"] = JsonSerializer.SerializeToElement(4);
+        foreach (var field in prior)
+        {
+            Assert.Equal(field.Value.GetRawText(), restored.GetProperty(field.Key).GetRawText());
+        }
+        Assert.Equal(before.Replace("\"version\":2", "\"version\":4"), await Ruleset(restarted, reader));
+        var events = restarted.AuditRows().Skip(count).ToArray();
+        Assert.Equal(["guarded", "restored"], events.Select(row => row.Action));
+        Assert.StartsWith("token:", events[1].Actor);
+        Assert.All(events, row => Assert.Equal(("shop", "prod", "checkout"), (row.Project, row.Environment, row.Flag)));
+        await ApiServer.Expect(HttpStatusCode.OK, await restarted.Post(path + "/toggle", new { on = true }));
+        await ApiServer.Expect(HttpStatusCode.NoContent, await restarted.Post(alarm));
+        Assert.Equal(count + 3, restarted.AuditRows().Count);
+        Assert.Equal(5, (await ApiServer.Json(await restarted.Get(path))).GetProperty("version").GetInt64());
+    }
+
+    [Fact]
+    public async Task Rejected_writes_wrong_scope_and_replaced_guards_cannot_change_the_ruleset_or_audit()
+    {
+        await Seed("checkout");
+        var path = Config("checkout");
+        var reader = await RulesetReader();
+        var first = await Arm(1);
+        var second = await Arm(2);
+        var count = server.AuditRows().Count;
+        var before = await Ruleset(server, reader);
+        await ExpectBadRequest(await server.Post(path + "/guards", Body(3)));
+        await ExpectBadRequest(await server.Post(path + "/guards", Body(3, ("fallthrough", """{"rollout":{"variations":[]}}"""))));
+        await ApiServer.Expect(HttpStatusCode.Conflict, await server.Post(path + "/guards", Rollout(1)));
+        await ApiServer.Expect(HttpStatusCode.Conflict, await server.Post($"{path}/guards/{Guid.Empty}/alarm"));
+        await ApiServer.Expect(HttpStatusCode.Conflict, await server.Post(Config("checkout", "staging") + second));
+        await ApiServer.Expect(HttpStatusCode.Conflict, await server.Post(path + first));
+        Assert.Equal(before, await Ruleset(server, reader));
+        Assert.Equal(3, await Version("checkout"));
+        Assert.Equal(count, server.AuditRows().Count);
+        await ApiServer.Expect(HttpStatusCode.NoContent, await server.Post(path + second));
+        Assert.Equal(before.Replace("\"version\":3", "\"version\":4"), await Ruleset(server, reader));
+        Assert.Equal(4, await Version("checkout"));
+    }
+
+    [Fact]
+    public async Task An_alarm_cannot_reintroduce_a_prerequisite_cycle()
+    {
+        await Seed("checkout", "base");
+        await ApiServer.Expect(HttpStatusCode.OK, await Put("checkout", Body(1, ("prerequisites", """[{"flagKey":"base","variation":0}]"""))));
+        var alarm = Config("checkout") + await Arm(2);
+        await ApiServer.Expect(HttpStatusCode.OK, await Put("base", Body(1, ("prerequisites", """[{"flagKey":"checkout","variation":0}]"""))));
+        var reader = await RulesetReader();
+        var before = await Ruleset(server, reader);
+        var count = server.AuditRows().Count;
+        await ApiServer.Expect(HttpStatusCode.Conflict, await server.Post(alarm));
+        Assert.Equal(before, await Ruleset(server, reader));
+        Assert.Equal(count, server.AuditRows().Count);
+        Assert.Equal(3, await Version("checkout"));
+    }
+
+    [Fact]
+    public async Task A_versioned_edit_and_an_alarm_have_only_one_winner()
+    {
+        await Seed("checkout");
+        var alarm = Config("checkout") + await Arm(1);
+        var count = server.AuditRows().Count;
+        var responses = await Task.WhenAll(Put("checkout", Body(2, ("on", "true"))), server.Post(alarm));
+        Assert.Single(responses, r => r.IsSuccessStatusCode);
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Conflict);
+        Assert.Equal(3, await Version("checkout"));
+        Assert.Equal(count + 1, server.AuditRows().Count);
+        var current = await ApiServer.Json(await server.Get(Config("checkout")));
+        Assert.Equal(responses[0].IsSuccessStatusCode, current.GetProperty("on").GetBoolean());
+    }
+
     [Fact]
     public async Task A_new_flag_reads_back_with_the_FS_11_defaults_and_its_version_as_the_ETag()
     {

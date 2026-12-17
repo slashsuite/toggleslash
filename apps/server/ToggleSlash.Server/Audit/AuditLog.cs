@@ -27,6 +27,7 @@ internal static class AuditAction
     public const string Created = "created";
     public const string Updated = "updated";
     public const string Toggled = "toggled";
+    public const string Guarded = "guarded";
     public const string Archived = "archived";
     public const string Restored = "restored";
     public const string Revoked = "revoked";

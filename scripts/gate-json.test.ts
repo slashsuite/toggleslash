@@ -2,41 +2,66 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// gate.json at the root lists the steps a local gate runs. It must run what CI's checks job runs (the
-// job the required gate job waits on), in the same order, so a change to one without the other fails
-// here. Machine setup is not a gate step; in the checks job every setup step is a `uses:` step, which
-// has no run line, so this set is empty.
-const machineSetup = new Set<string>();
-
 const root = join(import.meta.dirname, "..");
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
-function ciRuns(): string[] {
-  const ci: unknown = Bun.YAML.parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"));
-  const jobs = isRecord(ci) ? ci.jobs : undefined;
-  const checks = isRecord(jobs) ? jobs.checks : undefined;
-  if (!isRecord(checks)) throw new Error("ci.yml has no checks job");
-  const runs = list(checks.steps).filter(
-    (s): s is Record<string, unknown> & { run: string } =>
-      isRecord(s) && typeof s.run === "string" && !machineSetup.has(s.run.trim()),
-  );
-  // gate.json runs every step from the root, so a CI step with its own directory would not match.
-  const elsewhere = runs.filter((s) => s["working-directory"] !== undefined).map((s) => s.run);
-  expect(elsewhere).toEqual([]);
-  return runs.map((s) => s.run.trim());
+function workflow(name: string) {
+  const data = Bun.YAML.parse(readFileSync(join(root, ".github/workflows", name), "utf8"));
+  if (!isRecord(data) || !isRecord(data.jobs)) throw new Error(`Missing jobs in ${name}`);
+  return { on: data.on, jobs: data.jobs };
 }
 
-function gateRuns(): string[] {
-  const gate: unknown = JSON.parse(readFileSync(join(root, "gate.json"), "utf8"));
-  return list(isRecord(gate) ? gate.steps : undefined).map((s) =>
-    isRecord(s) && typeof s.run === "string" ? s.run : "",
-  );
+function readJob(job: unknown) {
+  if (!isRecord(job) || !Array.isArray(job.steps)) throw new Error("Missing job steps");
+  const steps: unknown[] = job.steps;
+  const runs = steps.flatMap((step) => {
+    if (!isRecord(step)) throw new Error("Invalid step");
+    if (typeof step.uses === "string") return [];
+    if (typeof step.run !== "string") throw new Error("Missing command");
+    if (step["working-directory"] !== undefined) throw new Error("Expected a root command");
+    return [{ command: step.run.trim(), optional: step["continue-on-error"] === true }];
+  });
+  return {
+    condition: job.if,
+    commands: runs.map((step) => step.command),
+    passes(exits: Record<string, number>) {
+      return (
+        job["continue-on-error"] === true ||
+        runs.every(({ command, optional }) => optional || (exits[command] ?? 0) === 0)
+      );
+    },
+  };
 }
 
-test("gate.json runs what CI's checks job runs, in the same order", () => {
-  const ci = ciRuns();
-  expect(ci.length).toBeGreaterThan(0);
-  expect(gateRuns()).toEqual(ci);
+const checks = readJob(workflow("ci.yml").jobs.checks);
+const gate = readJob(JSON.parse(readFileSync(join(root, "gate.json"), "utf8")));
+const reporting = workflow("audit.yml");
+const audit = readJob(reporting.jobs.audit);
+
+test("gate.json runs what CI's checks job runs, in the same order from the root", () => {
+  expect(gate.commands).toEqual(checks.commands);
+});
+
+test("advisories leave both gates green and test failures block both", () => {
+  for (const job of [checks, gate]) {
+    for (const command of job.commands) expect(command).not.toMatch(/\bbun\s+(?:run\s+)?audit\b/);
+    expect(job.passes({ "bun run audit": 1, "bun audit": 1 })).toBe(true);
+    expect(job.passes({ "bun run test": 1 })).toBe(false);
+  }
+});
+
+test("daily and manual audits on main fail visibly on advisories", () => {
+  expect(reporting.on).toEqual({ schedule: [{ cron: "37 5 * * *" }], workflow_dispatch: null });
+  expect(audit.condition).toBe("github.ref == 'refs/heads/main'");
+  expect(audit.commands).toEqual(["bun install --frozen-lockfile", "bun run audit"]);
+  expect(audit.passes({ "bun run audit": 1 })).toBe(false);
+});
+
+test("the command stub honors continue-on-error at both levels", () => {
+  const step = { run: "bun run audit" };
+  const failure = { "bun run audit": 1 };
+  expect(readJob({ steps: [step] }).passes(failure)).toBe(false);
+  expect(readJob({ steps: [{ ...step, "continue-on-error": true }] }).passes(failure)).toBe(true);
+  expect(readJob({ steps: [step], "continue-on-error": true }).passes(failure)).toBe(true);
 });
