@@ -1,6 +1,6 @@
 # ToggleSlash facts
 
-Checked against main at 6470d74 on 2026-12-13.
+Checked against main at d4f2cd7 on 2026-12-16.
 
 ## What it is
 ToggleSlash is a feature flag service you run yourself: it decides which users see which version of a feature, and you change those decisions from a command line or a web dashboard while the application runs. It is early (alpha), and its npm packages are at version 0.2.0.
@@ -14,6 +14,7 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `targeting`: a flag can target individual contexts by key, match rules on context attributes, include reusable segments, depend on other flags (prerequisites) and roll out by percentage, separately in each environment.
 - `targeting-operators`: rules compare strings, numbers, semantic versions and dates, and match regular expressions.
 - `multi-context`: a context can carry several kinds (for example a user and an organisation), and targets, rules and rollouts can name the kind they use.
+- `guarded-rollouts`: an external monitor can call an alarm webhook to restore the targeting from before a percentage rollout if that version is still current. The monitor measures the signal and decides when to call.
 - `targeting-concurrency`: saving targeting checks a version number, so a save made on an outdated copy is refused instead of overwriting a newer change.
 - `audit-trail`: every write through the admin API records which credential made it (the admin token, a scoped token or a signed-in user) and what changed, with before and after, and the trail can be read back by flag, environment and date.
 - `usage-counts`: the server counts how often each flag variation is served per day, and stores counts only, never a user's context or key.

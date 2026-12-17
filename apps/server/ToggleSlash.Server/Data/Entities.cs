@@ -255,3 +255,12 @@ public sealed class StoredRuleset
     public required byte[] Body { get; set; }
     public required DateTime FirstServedAt { get; set; }
 }
+
+/// <summary>Only a guard matching the current config version is active. A cleared snapshot records a successful alarm.</summary>
+public sealed class RolloutGuard
+{
+    public Guid Id { get; set; }
+    public required long ConfigId { get; set; }
+    public required long Version { get; set; }
+    public string? Previous { get; set; }
+}

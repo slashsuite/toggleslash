@@ -11,7 +11,7 @@ Every feature, with where it lives in the source: [FEATURES.md](FEATURES.md).
 > and a browser SDK evaluates them in a web page through the server. Server SDKs for Python, Go, Java, C# and Ruby live under
 > [`sdks/`](sdks/README.md). Every admin API write is recorded in an audit trail, and the server counts how often each flag variation is served per day
 > (counts only, never an end user's context). Evaluation follows the spec in
-> [`docs/evaluation.md`](docs/evaluation.md). The maintainer's own dashboard runs behind Cloudflare Access; there is no public hosted service. The CLI and the five TypeScript libraries are published on npm at 0.2.0 by `release.yml`.
+> [`docs/evaluation.md`](docs/evaluation.md). The maintainer's own dashboard runs behind Cloudflare Access; there is no public hosted service. The CLI and five TypeScript libraries are published on npm at 0.2.0. The OpenFeature web provider awaits its first release. See the [proposed 1.0 compatibility policy](docs/releasing.md).
 >
 > The product page is [slashslash.build/toggleslash](https://slashslash.build/toggleslash).
 

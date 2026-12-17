@@ -448,6 +448,33 @@ namespace ToggleSlash.Server.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ToggleSlash.Server.Data.RolloutGuard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<long>("ConfigId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("config_id");
+
+                    b.Property<string>("Previous")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("previous");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConfigId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("rollout_guards", (string)null);
+                });
+
             modelBuilder.Entity("ToggleSlash.Server.Data.Segment", b =>
                 {
                     b.Property<long>("Id")
@@ -705,6 +732,15 @@ namespace ToggleSlash.Server.Data.Migrations
                     b.HasOne("ToggleSlash.Server.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ToggleSlash.Server.Data.RolloutGuard", b =>
+                {
+                    b.HasOne("ToggleSlash.Server.Data.FlagEnvironmentConfig", null)
+                        .WithMany()
+                        .HasForeignKey("ConfigId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
