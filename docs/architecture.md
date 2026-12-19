@@ -61,8 +61,10 @@ or environments; that is the API's check to make, and the targeting routes make 
   use; the discovery document must name the configured issuer, a trailing slash aside, and a failed fetch is not tried
   again for 30 seconds) and checks the token's
   signature, `iss`, `aud`, `exp` and `email_verified`. It finds the user by issuer and subject; at the first sign-in it finds
-  the user the root token added by the verified email, lowercase, and binds the issuer and subject to that row. A token that
-  fails a check is 401 `invalid_token` and counts as an auth failure; an unknown email or a user with no grant is 403
+  the user the root token added by the verified email, lowercase, and binds the issuer and subject to that row. A malformed token or one that
+  fails signature, issuer, audience or lifetime validation is 401 `invalid_token` and counts toward the IP lockout.
+  A validated token without a subject or verified email gets the same 401 without counting. An unknown session
+  counts, but a revoked or expired session still in the database does not. An unknown email or a user with no grant is 403
   `no_access`, does not count and makes no row. The answer holds a session token (`tgl_session_<64 hex>`, returned once,
   stored as a hash and a prefix like an SDK key) that expires 12 hours after sign-in. `GET /api/v1/sessions/current`
   answers the caller's session, `{ email, displayName, grants: [{ project, role }], expiresAt }`, with the grants read on

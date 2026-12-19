@@ -130,11 +130,85 @@ public sealed class SessionTests : IDisposable
         });
         await limited.SeedProject();
 
-        // Every check fails into the same branch, which the 401 theory above reaches for each of them.
         await ApiServer.Expect(HttpStatusCode.Unauthorized, await limited.SignInWith(Spoiled("bad signature")));
         await ApiServer.Expect(HttpStatusCode.Unauthorized, await limited.SignInWith(Spoiled("bad signature")));
         await ApiServer.ExpectError(HttpStatusCode.TooManyRequests, "rate_limited", await limited.SignInWith(issuer.Token(Ada)));
         await ApiServer.ExpectError(HttpStatusCode.TooManyRequests, "rate_limited", await limited.Get(Shop));
+    }
+
+    private ApiServer WithTwoFailuresPerMinute() => ApiServer.With(builder =>
+    {
+        issuer.Configure(builder);
+        builder.UseSetting(RateLimitSettings.AuthFailuresSetting, "2");
+    });
+
+    [Fact]
+    public async Task Signed_out_and_expired_sessions_do_not_lock_out_other_users_on_the_same_ip()
+    {
+        using var limited = WithTwoFailuresPerMinute();
+        await limited.SeedProject();
+        var signedOut = await limited.SignedIn(issuer, Ada, "shop", "viewer");
+        await ApiServer.Expect(HttpStatusCode.NoContent, await limited.Send(HttpMethod.Delete, Current, Bearer(signedOut)));
+        var expired = await limited.SignedIn(issuer, "bob@example.test", "shop", "viewer");
+        using (var connection = limited.OpenDatabase())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "UPDATE user_sessions SET expires_at = '2020-01-01 00:00:00' WHERE revoked_at IS NULL";
+            Assert.Equal(1, command.ExecuteNonQuery());
+        }
+        var live = await limited.SignedIn(issuer, "carol@example.test", "shop", "viewer");
+
+        foreach (var dead in new[] { signedOut, expired })
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "unauthorized", await limited.Send(HttpMethod.Get, Shop, Bearer(dead)));
+            }
+        }
+        await ApiServer.Expect(HttpStatusCode.OK, await limited.Send(HttpMethod.Get, Shop, Bearer(live)));
+        await ApiServer.Expect(HttpStatusCode.Created, await limited.SignInWith(issuer.Token(Ada)));
+    }
+
+    [Fact]
+    public async Task Unverified_email_does_not_lock_out_other_users_on_the_same_ip()
+    {
+        using var limited = WithTwoFailuresPerMinute();
+        await limited.SeedProject();
+        await limited.SignedIn(issuer, Ada, "shop", "viewer");
+
+        for (var i = 0; i < 5; i++)
+        {
+            await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "invalid_token", await limited.SignInWith(Spoiled("email not verified")));
+        }
+        await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "invalid_token", await limited.SignInWith(Spoiled("no email_verified")));
+        await ApiServer.Expect(HttpStatusCode.Created, await limited.SignInWith(issuer.Token(Ada)));
+    }
+
+    [Fact]
+    public async Task Unknown_sessions_lock_out_even_a_live_session_on_the_same_ip()
+    {
+        using var limited = WithTwoFailuresPerMinute();
+        await limited.SeedProject();
+        var live = await limited.SignedIn(issuer, Ada, "shop", "viewer");
+        for (var i = 0; i < 2; i++)
+        {
+            var unknown = "tgl_session_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+            await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "unauthorized", await limited.Send(HttpMethod.Get, Shop, Bearer(unknown)));
+        }
+        var response = await limited.Send(HttpMethod.Get, Shop, Bearer(live));
+        await ApiServer.ExpectError(HttpStatusCode.TooManyRequests, "rate_limited", response);
+        Assert.NotNull(response.Headers.RetryAfter);
+    }
+
+    [Fact]
+    public async Task Wrong_audience_counts_towards_the_ip_lockout()
+    {
+        using var limited = WithTwoFailuresPerMinute();
+        for (var i = 0; i < 2; i++)
+        {
+            await ApiServer.ExpectError(HttpStatusCode.Unauthorized, "invalid_token", await limited.SignInWith(Spoiled("wrong audience")));
+        }
+        await ApiServer.ExpectError(HttpStatusCode.TooManyRequests, "rate_limited", await limited.SignInWith(issuer.Token(Ada)));
     }
 
     [Fact]
