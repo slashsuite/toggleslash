@@ -113,18 +113,21 @@ public sealed class BearerAuthenticationHandler(
 
     /// <summary>
     /// A live session: the user, with its grants as they are now, so a grant change or removal applies to the next
-    /// request. A session past its expiry or revoked is the same 401 as an unknown one, and counts the same.
+    /// request. A session past its expiry or revoked is the same 401 as an unknown one, but only the unknown one counts toward lockout.
     /// </summary>
     private async Task<AuthenticateResult> UserSession(string hash, string ip)
     {
         var now = DateTime.UtcNow;
         var session = await database.UserSessions.AsNoTracking()
-            .Where(s => s.Hash == hash && s.RevokedAt == null && s.ExpiresAt > now)
-            .Join(database.Users, s => s.UserId, u => u.Id, (s, u) => new { s.Id, UserId = u.Id, u.Email })
+            .Where(s => s.Hash == hash)
+            .Join(database.Users, s => s.UserId, u => u.Id, (s, u) => new { s.Id, s.RevokedAt, s.ExpiresAt, UserId = u.Id, u.Email })
             .SingleOrDefaultAsync(Context.RequestAborted);
-        if (session is null)
+        if (session is null || session.RevokedAt is not null || session.ExpiresAt <= now)
         {
-            limiter.RecordAuthFailure(ip);
+            if (session is null)
+            {
+                limiter.RecordAuthFailure(ip);
+            }
             return AuthenticateResult.Fail("The token is not a live session.");
         }
 

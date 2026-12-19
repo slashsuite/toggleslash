@@ -53,11 +53,11 @@ public sealed class OidcVerifier : IDisposable
     public void Dispose() => fetching.Dispose();
 
     /// <summary>
-    /// The identity in a valid ID token, or null when the token fails a check: the signature, <c>iss</c>, <c>aud</c>,
-    /// <c>exp</c>, a <c>sub</c> and an <c>email</c>, and <c>email_verified</c> true. Throws
+    /// TokenValid covers signature, issuer, audience and lifetime. A valid token still needs a subject
+    /// and a verified email to supply an identity. Throws
     /// <see cref="OidcUnavailableException"/> when the issuer's keys cannot be read, which is not the token's fault.
     /// </summary>
-    public async Task<VerifiedIdentity?> Verify(string idToken, CancellationToken cancellation)
+    public async Task<(bool TokenValid, VerifiedIdentity? Identity)> Verify(string idToken, CancellationToken cancellation)
     {
         if (discovery is null)
         {
@@ -77,7 +77,7 @@ public sealed class OidcVerifier : IDisposable
         }
         if (!result.IsValid || result.SecurityToken is not JsonWebToken token)
         {
-            return null;
+            return (false, null);
         }
 
         if (string.IsNullOrEmpty(token.Subject)
@@ -86,10 +86,10 @@ public sealed class OidcVerifier : IDisposable
             || !token.TryGetPayloadValue<object>("email_verified", out var verified)
             || !IsTrue(verified))
         {
-            return null;
+            return (true, null);
         }
         token.TryGetPayloadValue<string>("name", out var name);
-        return new VerifiedIdentity(token.Issuer, token.Subject, email.Trim().ToLowerInvariant(), string.IsNullOrWhiteSpace(name) ? null : name.Trim());
+        return (true, new VerifiedIdentity(token.Issuer, token.Subject, email.Trim().ToLowerInvariant(), string.IsNullOrWhiteSpace(name) ? null : name.Trim()));
     }
 
     /// <summary>

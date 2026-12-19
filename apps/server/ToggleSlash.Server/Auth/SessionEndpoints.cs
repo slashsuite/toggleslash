@@ -82,10 +82,11 @@ public static class SessionEndpoints
             return Failures.BadRequest("idToken is required: the ID token from the OIDC issuer.");
         }
 
+        bool tokenValid;
         VerifiedIdentity? identity;
         try
         {
-            identity = await oidc.Verify(request.IdToken, cancellation);
+            (tokenValid, identity) = await oidc.Verify(request.IdToken, cancellation);
         }
         catch (OidcUnavailableException)
         {
@@ -93,8 +94,10 @@ public static class SessionEndpoints
         }
         if (identity is null)
         {
-            // A token that fails a check is a wrong credential, like a wrong bearer. One message for every check.
-            limiter.RecordAuthFailure(ip);
+            if (!tokenValid)
+            {
+                limiter.RecordAuthFailure(ip);
+            }
             return ApiError.Result(StatusCodes.Status401Unauthorized, "invalid_token", "The ID token is not valid for this server.");
         }
 

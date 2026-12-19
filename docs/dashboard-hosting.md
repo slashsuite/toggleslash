@@ -49,7 +49,9 @@ Six, all set on the Worker, none in the repository:
 person's own session token, and the server still keeps its own admin token. Register
 the dashboard's origin followed by `/auth/callback` as the redirect URI, and set the server's
 `TOGGLESLASH_OIDC_AUDIENCE` to the same client id. The server's per-IP rate limit then sees the Worker's
-address for every person.
+address for every person. An expired or revoked session the server still recognises and a valid ID token
+without a subject or verified email both return `401` without using up that shared limit. Unknown sessions
+and ID tokens that fail signature, issuer, audience or lifetime checks still count.
 
 Each person then sees only what their role on the project allows. The Worker reads their roles from
 `GET /api/v1/sessions/current` once per page change. A viewer reads flags, targeting and segments as text, with

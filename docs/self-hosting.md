@@ -238,8 +238,8 @@ above works as before.
   `POST /sign-in` answers 404.
 - A session ends when the server ends it (12 hours, sign-out, or the user removed). The next page load
   then goes to sign-in, and the next call from an open page answers 401.
-- The server's per-IP rate limit sees the Worker's address for every person, so failed sign-ins of
-  all users count against one limit. When it trips, the page says how many seconds to wait.
+- The server's per-IP rate limit sees the Worker's address for every person, so everyone shares one
+  limit for wrong credentials. When it trips, the page says how many seconds to wait.
 
 ## Limits
 
@@ -329,6 +329,11 @@ Once an IP has used its failures, it gets the `429` before its credential is loo
 admin routes too. A request with no `Authorization` header is not a failure, and neither is the `503` for an unset
 admin token. `GET /health` is never limited. A service still sending a revoked key, or a revoked or expired scoped
 token, counts as failing, so it can lock out everything else on its IP: replace the credential before it expires.
+
+With OIDC enabled, an unknown session counts toward the IP lockout, including one whose user was removed.
+A revoked or expired session still in the database returns the same `401` without counting. With sign-in off,
+all session tokens count. Malformed ID tokens and failures of signature, issuer, audience or lifetime checks
+count. A token that passes those checks but lacks a subject or verified email returns `401` without counting.
 
 Counts live in the server's memory and a restart resets them. The server tracks up to 100,000 IPs and 10,000 keys per
 limit and forgets the stalest first, so rotating addresses cannot grow its memory without limit, though an address
