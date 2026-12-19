@@ -24,7 +24,7 @@ dashboard", which names the variables to check.
 The dashboard's own [operator sign-in](self-hosting.md#dashboard-sign-in) stays behind Access: a request
 needs both the Access login and the operator session.
 
-`wrangler.jsonc` serves the Worker only at that hostname: `workers_dev` and `preview_urls` are off,
+`cloudflare.config.ts` serves the Worker only at that hostname: `workersDev` and `previewUrls` are off,
 because a `*.workers.dev` URL would reach the Worker without passing Access. The route is a Worker custom
 domain, so the first deploy creates its DNS record.
 
@@ -66,7 +66,7 @@ is how local runs, `bun run stack` and the tests work.
 
 ## Shipping it
 
-Wrangler reads the account from the environment, so there is no `wrangler login`: export
+For both cf and Wrangler, export
 `CLOUDFLARE_API_TOKEN` (a token that can edit Workers and the zone's DNS) and `CLOUDFLARE_ACCOUNT_ID`
 in the shell first.
 
@@ -77,7 +77,7 @@ cd apps/web
 bun run deploy
 ```
 
-The first deploy creates the Worker from `wrangler.jsonc` (so `workers_dev` and `preview_urls` are off from
+The first deploy creates the Worker from `cloudflare.config.ts` (so `workersDev` and `previewUrls` are off from
 the start) and attaches `flags.madangryscientist.com`. Until its secrets are set it fails closed: nobody
 can sign in.
 
@@ -87,20 +87,20 @@ Each `secret put` deploys a new version of the Worker with that secret:
 
 ```bash
 cd apps/web
-bunx wrangler secret put TOGGLESLASH_API_URL
-bunx wrangler secret put TOGGLESLASH_ADMIN_TOKEN
-bunx wrangler secret put TOGGLESLASH_OPERATOR_PASSWORD
-bunx wrangler secret put TOGGLESLASH_SESSION_SECRET
-bunx wrangler secret put TOGGLESLASH_ACCESS_CLIENT_ID
-bunx wrangler secret put TOGGLESLASH_ACCESS_CLIENT_SECRET
+bun run secret TOGGLESLASH_API_URL
+bun run secret TOGGLESLASH_ADMIN_TOKEN
+bun run secret TOGGLESLASH_OPERATOR_PASSWORD
+bun run secret TOGGLESLASH_SESSION_SECRET
+bun run secret TOGGLESLASH_ACCESS_CLIENT_ID
+bun run secret TOGGLESLASH_ACCESS_CLIENT_SECRET
 ```
 
 Setting the secrets before the first deploy would make `secret put` create a placeholder Worker outside
 this configuration, so deploy first. After the secrets are in, check that the hostname asks for the
 Access login, and that after the operator sign-in the flag list loads. Later deploys keep the secrets.
 
-To check a change without deploying anything, `bunx wrangler deploy --dry-run --outdir "$TMPDIR/web-dry"`
-builds the bundle and stops; it needs no credential, and CI runs it.
+To check a change without deploying anything, `bunx cf deploy --prebuilt --dry-run`
+validates the output of `bun run build` without credentials. CI runs both commands.
 
 ## Checking what is live
 

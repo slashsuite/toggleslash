@@ -145,11 +145,11 @@ rule. A TODO carries an issue: `TODO(#123)`. Tests live in `packages/*/test/` an
 `apps/server/ToggleSlash.Server.Tests`.
 
 A change to `apps/web` also runs its build, Playwright and Worker dry-run (from the
-worktree root). `build` and the dry run go before `test:e2e`: web's e2e run (and `test:stack`) leaves its own build in `apps/web/dist` and `.wrangler/deploy`, and a `web:build` cache hit leaves outputs that are there as they are, so a dry run after it would check the e2e build.
+worktree root). `build` and the dry run go before `test:e2e`: web's e2e run (and `test:stack`) leaves its own build in `apps/web/.cloudflare/output`, and a `web:build` cache hit leaves outputs that are there as they are, so a dry run after it would check the e2e build.
 
 ```bash
 bun run build                     # moon run :build  (every project's build task: web, cli, and the C# projects)
-(cd apps/web && bunx wrangler deploy --dry-run --outdir "$TMPDIR/fs-web-dry")
+(cd apps/web && bunx cf deploy --prebuilt --dry-run)
 bun run test:e2e                  # moon run :test-e2e  (Playwright: web; web builds with the e2e env; and the `e2e` project, which needs the .NET SDK)
 ```
 
@@ -195,9 +195,9 @@ change must keep every `sdks/*` green, and a pull request with one red is not me
 ## Cloudflare, domains and publishing are human steps
 
 Pushing a container image to a registry is a human step too. The dashboard's one route is the custom domain
-`flags.madangryscientist.com`, chosen by the maintainer, behind Cloudflare Access; `apps/web/wrangler.jsonc` turns
-off `workers_dev` and `preview_urls` so nothing else reaches the Worker. The deploy and its six Worker secrets are in
-[`docs/dashboard-hosting.md`](docs/dashboard-hosting.md); a real deploy (`wrangler deploy` without `--dry-run`,
+`flags.madangryscientist.com`, chosen by the maintainer, behind Cloudflare Access; `apps/web/cloudflare.config.ts` turns
+off `workersDev` and `previewUrls` so nothing else reaches the Worker. The deploy and its six Worker secrets are in
+[`docs/dashboard-hosting.md`](docs/dashboard-hosting.md); a real deploy (`cf deploy` without `--dry-run`,
 `wrangler secret put`), any other route or domain, and the first npm publish each wait for the maintainer's yes.
 Registering a domain is a human step: no file names another address for the product until the maintainer says yes.
 

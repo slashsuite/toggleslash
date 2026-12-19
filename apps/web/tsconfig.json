@@ -1,12 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["**/*.ts", "**/*.tsx"],
+  "include": ["**/*.ts", "**/*.tsx", ".cloudflare/types"],
   "exclude": ["node_modules", "dist", ".wrangler", "test-results", "playwright-report"],
   "compilerOptions": {
     "target": "ES2023",
     "jsx": "react-jsx",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["./worker-configuration.d.ts", "node", "vite/client"],
+    "types": ["node", "vite/client"],
     "paths": { "#/*": ["./src/*"] }
   }
 }

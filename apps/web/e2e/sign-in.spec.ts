@@ -13,7 +13,8 @@ import { gotoHydrated } from "./goto.ts";
 import { section } from "./shell.ts";
 
 const UNCONFIGURED = `http://localhost:${UNCONFIGURED_PORT}`;
-const CLIENT_BUILD = join(import.meta.dirname, "../dist/client");
+const WORKER_BUILD = join(import.meta.dirname, "../.cloudflare/output/v1/workers/default");
+const CLIENT_BUILD = join(WORKER_BUILD, "assets");
 const COOKIE = "toggleslash_session";
 const SIGNED_OUT = { cookies: [], origins: [] };
 
@@ -27,7 +28,7 @@ function filesUnder(dir: string): string[] {
 /** Every server function in the production build, from the manifest the Worker looks them up in. */
 function builtServerFunctions(): Map<string, string> {
   const functions = new Map<string, string>();
-  const assets = join(import.meta.dirname, "../dist/server/assets");
+  const assets = join(WORKER_BUILD, "bundle/assets");
   for (const file of readdirSync(assets).filter((f) => /server-fn-resolver.*\.js$/.test(f))) {
     const manifest = readFileSync(join(assets, file), "utf8");
     for (const match of manifest.matchAll(/"([0-9a-f]{64})":\s*\{\s*functionName: "(\w+?)_/g)) {

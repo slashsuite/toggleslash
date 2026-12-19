@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "./dotnet.ts";
 import { baseEnv, runStep, spawnManaged, waitReady, type ManagedProcess } from "./proc.ts";
@@ -27,11 +27,7 @@ export async function startDashboard(options: DashboardOptions): Promise<Managed
   mkdirSync(options.tmpdir, { recursive: true });
   const base = { TMPDIR: options.tmpdir, TOGGLESLASH_E2E: "1" };
 
-  // The secrets are bound when the preview starts, not at build: the build copies its variables
-  // to dist/server/.dev.vars, which would beat what the preview sets.
-  const build = baseEnv({ ...base, CLOUDFLARE_INCLUDE_PROCESS_ENV: "false" });
-  await runStep("the dashboard build", ["bun", "run", "build"], { cwd: WEB, env: build });
-  rmSync(join(WEB, "dist", "server", ".dev.vars"), { force: true });
+  await runStep("the dashboard build", ["bun", "run", "build"], { cwd: WEB, env: baseEnv(base) });
 
   const proc = spawnManaged(
     "the dashboard",
@@ -50,8 +46,6 @@ export async function startDashboard(options: DashboardOptions): Promise<Managed
       signal: options.signal,
       env: baseEnv({
         ...base,
-        // Lets the Worker read these from the process environment, as a deployed one reads its secrets.
-        CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
         TOGGLESLASH_API_URL: options.apiUrl,
         TOGGLESLASH_ADMIN_TOKEN: options.adminToken,
         TOGGLESLASH_OPERATOR_PASSWORD: options.operatorPassword,

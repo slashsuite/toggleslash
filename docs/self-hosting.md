@@ -172,14 +172,14 @@ The dashboard has one operator and no user table. It keeps nothing about a sessi
 Worker secrets, set by hand on the Worker. The other four secrets (the admin API's address and token, and
 the Cloudflare Access service token) are in the table below; [`dashboard-hosting.md`](dashboard-hosting.md)
 has the whole deploy. Set these after the Worker's first deploy, as that page says: before it, `secret put`
-creates a placeholder Worker outside `wrangler.jsonc`.
+creates a placeholder Worker outside `cloudflare.config.ts`.
 
 ```bash
 cd apps/web
 password="$(openssl rand -base64 24)"
 echo "$password"                                             # keep it; it is what you type at sign-in
-printf '%s' "$password" | bunx wrangler secret put TOGGLESLASH_OPERATOR_PASSWORD
-openssl rand -hex 32 | bunx wrangler secret put TOGGLESLASH_SESSION_SECRET
+printf '%s' "$password" | bun run secret TOGGLESLASH_OPERATOR_PASSWORD
+openssl rand -hex 32 | bun run secret TOGGLESLASH_SESSION_SECRET
 ```
 
 | Secret | Minimum length | Meaning |
