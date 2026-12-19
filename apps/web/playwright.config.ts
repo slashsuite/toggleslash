@@ -15,18 +15,16 @@ import {
 
 const WORKER_ENV = {
   TOGGLESLASH_E2E: "1",
-  CLOUDFLARE_ENV: "e2e",
   // The web server starts before `globalSetup` scopes TMPDIR, so it gets its own under
-  // .wrangler/e2e, which the next run clears: miniflare and wrangler leave nothing in /tmp.
+  // .wrangler/e2e, which the next run clears: Miniflare and Vite leave nothing in /tmp.
   TMPDIR: ".wrangler/e2e/tmp",
-  // Lets the Worker read these from the process environment, as a deployed one reads its secrets.
-  // It binds this process's whole environment into the preview Worker, which only the dashboard's
-  // TOGGLESLASH_* reads touch; every value is a throwaway (e2e/constants.ts), never a real one.
-  CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
   TOGGLESLASH_ADMIN_TOKEN: E2E_ADMIN_TOKEN,
   // The fake API is not behind Cloudflare Access: set empty, so a shell's own values never leak in.
   TOGGLESLASH_ACCESS_CLIENT_ID: "",
   TOGGLESLASH_ACCESS_CLIENT_SECRET: "",
+  TOGGLESLASH_OIDC_ISSUER: "",
+  TOGGLESLASH_OIDC_CLIENT_ID: "",
+  TOGGLESLASH_OIDC_CLIENT_SECRET: "",
 };
 
 // The smoke check against a live host (`e2e/smoke.spec.ts`), run after a deploy with SMOKE_BASE_URL set. It
@@ -125,11 +123,7 @@ export default defineConfig({
           command: [
             "rm -rf .wrangler/e2e",
             "mkdir -p .wrangler/e2e/tmp",
-            // Bound at preview, not at build. The build copies its variables to dist/server/.dev.vars (the
-            // whole environment with this on, or a local apps/web/.dev.vars), and that file would beat what
-            // each preview server sets below.
-            "CLOUDFLARE_INCLUDE_PROCESS_ENV=false bun run build",
-            "rm -f dist/server/.dev.vars",
+            "bun run build",
             `vite preview --port ${PORT} --strictPort`,
           ].join(" && "),
           env: {

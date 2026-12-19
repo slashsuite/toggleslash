@@ -10,6 +10,8 @@ const e2e = process.env["TOGGLESLASH_E2E"] === "1";
 
 // The commit is worked out at build time only: `vite dev` may run with no git, and the Worker never runs git.
 export default defineConfig(({ command }) => ({
+  ...(e2e ? { mode: "e2e", envDir: false } : {}),
+  environments: { ssr: { build: { sourcemap: true } } },
   define: {
     APP_BUILD_COMMIT: JSON.stringify(command === "build" ? buildCommit() : "dev"),
   },

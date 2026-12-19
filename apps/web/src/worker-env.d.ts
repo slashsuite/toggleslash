@@ -1,16 +1,12 @@
-/**
- * The Worker's secrets. They are not in `wrangler.jsonc`, so `wrangler types` cannot generate them into
- * `worker-configuration.d.ts`; this merges into its `Cloudflare.Env`. Any may be unset. The Access pair is a
- * Cloudflare Access service token for an admin API behind Access: both set, or neither.
- */
-declare namespace Cloudflare {
-  interface Env {
-    TOGGLESLASH_OPERATOR_PASSWORD?: string;
-    TOGGLESLASH_SESSION_SECRET?: string;
-    TOGGLESLASH_ACCESS_CLIENT_ID?: string;
-    TOGGLESLASH_ACCESS_CLIENT_SECRET?: string;
-    TOGGLESLASH_OIDC_ISSUER?: string;
-    TOGGLESLASH_OIDC_CLIENT_ID?: string;
-    TOGGLESLASH_OIDC_CLIENT_SECRET?: string;
+import type { InferEnv } from "cf/config";
+import type config from "../cloudflare.config.ts";
+
+type Secrets = NonNullable<ReturnType<typeof config>["worker"]["env"]>;
+
+// Production secrets are set after deployment. Operator sign-in requires both
+// TOGGLESLASH_OPERATOR_PASSWORD and TOGGLESLASH_SESSION_SECRET. The Access pair is both or neither.
+declare global {
+  namespace Cloudflare {
+    interface Env extends Partial<InferEnv<{ env: Secrets }>> {}
   }
 }

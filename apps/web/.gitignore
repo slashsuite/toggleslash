@@ -3,4 +3,5 @@ dist/
 .tanstack/
 test-results/
 playwright-report/
-.dev.vars
+.dev.vars*
+.cloudflare/

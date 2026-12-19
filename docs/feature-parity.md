@@ -210,7 +210,7 @@ capability it does not need, and a narrow one can be `yes` on the few it does.
 
 | Capability | Status | Evidence and note |
 | --- | :---: | --- |
-| Self-hosted | ✅ | `path:apps/server/Dockerfile`<br>`path:compose.yaml`<br>`doc:docs/self-hosting.md`<br>`path:apps/web/wrangler.jsonc`<br>`doc:docs/dashboard-hosting.md`<br>`test:apps/web/src/api/access.server.test.ts` |
+| Self-hosted | ✅ | `path:apps/server/Dockerfile`<br>`path:compose.yaml`<br>`doc:docs/self-hosting.md`<br>`path:apps/web/cloudflare.config.ts`<br>`doc:docs/dashboard-hosting.md`<br>`test:apps/web/src/api/access.server.test.ts` |
 | Open source | 🟡 | `path:LICENSE`<br>Source available under the Elastic License 2.0, which is not an OSI open-source licence: no hosted or managed service for third parties. |
 | HA and shared database | ❌ | SQLite and one process per database; the in-memory lock and notifier do not cross processes. |
 | Online backup and verify | ✅ | `path:apps/server/ToggleSlash.Server/Data/DatabaseCommands.cs`<br>`test:apps/server/ToggleSlash.Server.Tests/DatabaseCommandTests.cs`<br>`doc:docs/self-hosting.md`<br>Two commands of the server binary, backup and verify, run from a shell on the host; there is no backup or restore route in the API and no restore command (a restore is a cold copy into a stopped server). Not compared with other vendors. |
