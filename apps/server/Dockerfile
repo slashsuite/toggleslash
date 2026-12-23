@@ -25,7 +25,7 @@ COPY apps/server/ToggleSlash.Server apps/server/ToggleSlash.Server
 RUN dotnet publish apps/server/ToggleSlash.Server/ToggleSlash.Server.csproj \
     --configuration Release --no-restore --output /out /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:70aed2775011f119f2f2cca25a498b252db7bd67e6a683fd2b76ac729c21e784 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:48d998547a4ababd526e52f9d11420393ca8671648025978813ec7f46feae8b4 AS runtime
 WORKDIR /app
 COPY --from=build /out ./
 
