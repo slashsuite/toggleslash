@@ -48,10 +48,8 @@ export function fakeServer(routes: Readonly<Record<string, Handler | Response>>)
     if (route === undefined) return apiError(404, "not_found", "Not Found");
     if (typeof route !== "function") {
       // A fresh Response each time: a body can be read once.
-      return new Response(route.status === 204 ? null : await route.clone().text(), {
-        status: route.status,
-        headers: route.headers,
-      });
+      const responseInit = { status: route.status, headers: new Headers(route.headers) };
+      return new Response(route.status === 204 ? null : await route.clone().text(), responseInit);
     }
     return route(request) ?? apiError(500, "internal", "handler returned nothing");
   };
