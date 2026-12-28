@@ -41,7 +41,7 @@ jobs:
       # The toolchain step: the versions sdks/ruby/mise.toml pins (Ruby and RuboCop). Limited to those two
       # tools by install_args; the job's MISE_DISABLE_TOOLS keeps the root .tool-versions (.NET, a second Bun)
       # out of `mise exec` in bin/lint and bin/test too.
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           working_directory: sdks/ruby
           install_args: ruby gem:rubocop
