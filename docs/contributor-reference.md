@@ -32,6 +32,10 @@ another package's. Declare what a package imports in that package's `package.jso
 pinned once, in the root `workspaces.catalog`, and each package names it `catalog:`; a published package's
 `peerDependencies` stay ranges.
 
+TypeScript tests live in `packages/*/test/` and `apps/*/src/**/*.test.ts` and run with
+`bun --bun vitest`. The dashboard runs its `*.dom.test.tsx` tests under happy-dom in the `dom`
+project. Server tests use xunit in `apps/server/ToggleSlash.Server.Tests`.
+
 ## .NET setup and checks
 
 **The .NET SDK is needed for `apps/server`.** A change to it needs the SDK to be checked. The root
@@ -81,10 +85,14 @@ from `apps/server` fixes what it reports.
 
 ## Moon tasks and caching
 
-One project: `bunx moon run engine:test`, `bunx moon run cli:lint`, `bunx moon run server:test`. moon
+One project: `bunx moon run engine:test`, `bunx moon run cli:lint`, or
+`bun scripts/moon.ts run server:test`. moon
 caches in `.moon/cache` (gitignored; it cannot be moved); add `--force` to rerun a cached task. The root
 scripts run three tasks at a time (`--concurrency 3`): moon's default of one per core
-starved the timing-sensitive suites.
+starved the timing-sensitive suites. The root gate runs moon's `:typecheck`, `:lint` and `:test`
+targets. The TypeScript projects use strict `tsc` and run `oxlint --type-aware --deny-warnings`
+with check-slop. The root lint script also checks dashes in tracked files, runs Knip for unused
+files, exports and dependencies, and checks the persona docs.
 
 **A remote cache sits on top of `.moon/cache`** (`.moon/workspace.yml` `remote:`, at
 `https://moon-cache.madangryscientist.com`, over HTTP). Every request needs a bearer token, read from
@@ -108,9 +116,7 @@ re-runs them all. Every `test` also takes `fixtures/**` and `apps/server/openapi
 `routeTree.gen.ts` stays an input: `tsr generate` rewrites it to the same bytes, and web's
 `route-tree.test.ts` reads it.
 Task ids cannot hold a colon, so the Playwright and end-to-end tasks are `test-e2e` and `test-stack`
-(the root script names stay `test:e2e` and `test:stack`). Lint rules are all errors; fix the code, do not disable a
-rule. A TODO carries an issue: `TODO(#123)`. Tests live in `packages/*/test/` and
-`apps/*/src/**/*.test.ts` and run with `bun --bun vitest` (apps/web's `*.dom.test.tsx` in its `dom` project, under happy-dom); the server's tests are xunit, in
+(the root script names stay `test:e2e` and `test:stack`).
 
 ## Browser and cross-language tests
 
@@ -127,8 +133,9 @@ First time on a machine: `bunx playwright install chromium-headless-shell`.
 ## Container checks and dependency updates
 
 **The server's container is checked in CI, not by the local gate.** The `container` job in `.github/workflows/ci.yml`
-runs `docker build -f apps/server/Dockerfile`, `docker compose up -d`, waits for `/health` and runs
-`docker compose down -v`; it pushes nothing, logs in to no registry and uses a throwaway token. You need Docker to
+runs `docker build -f apps/server/Dockerfile -t toggleslash-server:local .`, starts the stack with
+`docker compose up -d --no-build --wait --wait-timeout 90`, checks `/health` and runs
+`docker compose down -v`. It uses a throwaway token and skips registry login and push. You need Docker to
 run the same commands locally, and the local gate does not. In CI the required `gate` check waits for it, with
 `checks`, `apps`, `e2e` and `stack`, so a red one blocks a merge. Both base images in the Dockerfile are pinned by digest
 (the multi-arch index digest from `mcr.microsoft.com`); a bump changes the tag and the digest together, and

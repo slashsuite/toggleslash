@@ -26,6 +26,9 @@ bun run parity:check:commits
 bun run test
 ```
 
+Use `bun run format` to fix formatting. Lint rules are errors, so fix the code and keep the
+rule enabled. Include an issue number with each TODO, for example `TODO(#123)`.
+
 Run `bun run audit` manually to check locked dependencies for known advisories. The separate
 `audit.yml` workflow runs daily at 05:37 UTC and on manual dispatch on `main`. Findings fail that
 workflow without blocking pull requests.
@@ -86,8 +89,9 @@ Pushing a container image to a registry is a human step too. The dashboard's one
 off `workersDev` and `previewUrls` so nothing else reaches the Worker. The deploy and its six Worker secrets are in
 [`docs/dashboard-hosting.md`](docs/dashboard-hosting.md); a real deploy (`cf deploy` without `--dry-run`,
 `wrangler secret put`), any other route or domain, and the first npm publish each wait for the maintainer's yes.
-The maintainer registers domains and approves first staged npm releases with 2FA, then configures
-trusted publishing. Get maintainer approval before naming another product address in any file.
+The maintainer registers domains, configures the npm release environment and its secret, and creates
+release tags. The maintainer approves first staged npm releases with 2FA and then configures trusted
+publishing. Get maintainer approval before naming another product address in any file.
 
 For a version bump, a tarball build or a release, read [npm packaging and releases](docs/contributor-reference.md#npm-packaging-and-releases).
 
