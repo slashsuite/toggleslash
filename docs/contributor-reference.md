@@ -135,8 +135,9 @@ First time on a machine: `bunx playwright install chromium-headless-shell`.
 **The server's container is checked in CI, not by the local gate.** The `container` job in `.github/workflows/ci.yml`
 runs `docker build -f apps/server/Dockerfile -t toggleslash-server:local .`, starts the stack with
 `docker compose up -d --no-build --wait --wait-timeout 90`, checks `/health` and runs
-`docker compose down -v`. It uses a throwaway token and skips registry login and push. You need Docker to
-run the same commands locally, and the local gate does not. In CI the required `gate` check waits for it, with
+`docker compose down -v`. It skips registry login and push. To repeat the check locally, use Docker with a
+throwaway `TOGGLESLASH_ADMIN_TOKEN` and a disposable volume. `docker compose down -v` deletes
+the data volume. The local gate does not require Docker. In CI the required `gate` check waits for it, with
 `checks`, `apps`, `e2e` and `stack`, so a red one blocks a merge. Both base images in the Dockerfile are pinned by digest
 (the multi-arch index digest from `mcr.microsoft.com`); a bump changes the tag and the digest together, and
 the SDK image matches `global.json`. `.dockerignore` keeps `node_modules`, `bin`, `obj` and any `*.db` out of the
