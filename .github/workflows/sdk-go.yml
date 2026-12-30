@@ -44,7 +44,7 @@ jobs:
       # file that names their versions. install_args limits the install step to those three; the
       # job's MISE_DISABLE_TOOLS keeps the root .tool-versions (.NET, a second Bun) out of `mise exec`
       # in bin/lint and bin/test.
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           working_directory: sdks/go
           install_args: go golangci-lint zig
