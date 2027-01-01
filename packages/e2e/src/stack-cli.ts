@@ -23,13 +23,15 @@ process.on("SIGINT", abortStart);
 process.on("SIGTERM", abortStart);
 
 out("Starting the stack: building the server and the dashboard takes a minute the first time.");
-const stack = await startStack(starting.signal).catch((error: unknown) => {
-  if (starting.signal.aborted) return process.exit(130);
-  process.stderr.write(
-    `stack: could not start:\n${error instanceof Error ? error.message : String(error)}\n`,
-  );
-  return process.exit(1);
-});
+const stack = await startStack({ signal: starting.signal, hotExample: true }).catch(
+  (error: unknown) => {
+    if (starting.signal.aborted) return process.exit(130);
+    process.stderr.write(
+      `stack: could not start:\n${error instanceof Error ? error.message : String(error)}\n`,
+    );
+    return process.exit(1);
+  },
+);
 process.off("SIGINT", abortStart);
 process.off("SIGTERM", abortStart);
 

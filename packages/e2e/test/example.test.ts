@@ -9,10 +9,18 @@ import { createAdmin, type Admin } from "../src/admin.ts";
 import { createCli, type Cli } from "../src/cli.ts";
 import { record } from "../src/data.ts";
 import { skipReason } from "../src/dotnet.ts";
-import { startExample, type RunningExample } from "../src/example.ts";
+import { exampleCommand, startExample, type RunningExample } from "../src/example.ts";
 import { seed, SEED_ENV, SEED_PROJECT } from "../src/seed.ts";
 import { buildServer, startServer, type RunningServer } from "../src/server.ts";
 import { until } from "../src/wait.ts";
+
+it("starts the example without watching files by default", () => {
+  expect(exampleCommand()).toEqual(["bun", "src/server.ts"]);
+});
+
+it("enables hot reload for the interactive stack", () => {
+  expect(exampleCommand(true)).toEqual(["bun", "--hot", "src/server.ts"]);
+});
 
 /**
  * The seeded shop and the example app (`apps/example`) against the real server, with the real CLI

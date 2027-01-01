@@ -8,11 +8,16 @@ export interface RunningExample {
   proc: ManagedProcess;
 }
 
+export function exampleCommand(hot = false): string[] {
+  return hot ? ["bun", "--hot", "src/server.ts"] : ["bun", "src/server.ts"];
+}
+
 /**
  * The example app (`apps/example`) as a subprocess, configured as a deployment would be: by the
  * environment. `port` 0 lets the OS pick; the app says which it got.
  */
 export async function startExample(options: {
+  hot?: boolean;
   serverUrl: string;
   sdkKey: string;
   clientKey: string;
@@ -23,7 +28,7 @@ export async function startExample(options: {
   tmpdir: string;
   signal?: AbortSignal | undefined;
 }): Promise<RunningExample> {
-  const proc = spawnManaged("the example app", ["bun", "src/server.ts"], {
+  const proc = spawnManaged("the example app", exampleCommand(options.hot), {
     cwd: join(REPO_ROOT, "apps", "example"),
     signal: options.signal,
     env: baseEnv({

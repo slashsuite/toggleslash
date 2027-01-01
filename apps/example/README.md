@@ -65,6 +65,11 @@ the dashboard, and starts this app. Then it prints:
 Every secret is made fresh for the run, written nowhere, and thrown away when you press Ctrl-C.
 Everything listens on loopback only.
 
+While `bun run stack` is running, Bun reloads the example when you edit `src/server.ts` or its
+imports. If the browser bundle fails to build during a reload, the previous version keeps serving.
+Changes to the separately bundled `src/browser.ts` may require restarting the stack and refreshing
+the page.
+
 ## What to try
 
 1. Open the app as `free-user`, then `pro-user`: `new-checkout` is on only for the `pro-customers` segment.

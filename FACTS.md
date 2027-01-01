@@ -1,6 +1,6 @@
 # ToggleSlash facts
 
-Checked against main at d4f2cd7 on 2026-12-16.
+Checked against main at 2f7f208 on 2026-12-30.
 
 ## What it is
 ToggleSlash is a feature flag service you run yourself: it decides which users see which version of a feature, and you change those decisions from a command line or a web dashboard while the application runs. It is early (alpha), and its npm packages are at version 0.2.0.
@@ -69,4 +69,4 @@ ToggleSlash is a feature flag service you run yourself: it decides which users s
 - `typescript-packages-npm`: the TypeScript engine, server SDK, browser SDK, OpenTelemetry hook and OpenFeature provider install from npm under `@slashsuite/` (version 0.2.0).
 - `server-sdks-from-checkout`: the Python (3.11 or later), Go (1.26), Java (17 or later), C# (.NET 10) and Ruby (3.3 or later) SDKs run from a checkout of this repository.
 - `dashboard-cloudflare-workers`: the dashboard runs on Cloudflare Workers; the maintainer's own copy is at flags.madangryscientist.com behind Cloudflare Access, for the maintainer only, and there is no public hosted service.
-- `local-stack`: `bun run stack` runs the server, the dashboard and the example app on one machine, on loopback, with the .NET SDK and Bun.
+- `local-stack`: `bun run stack` runs the server, the dashboard and the example app on one machine, on loopback, with the .NET SDK and Bun. Editing the example server reloads it without restarting the stack.

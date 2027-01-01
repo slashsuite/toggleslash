@@ -49,7 +49,10 @@ const secret = (bytes: number, encoding: "hex" | "base64url"): string =>
  * between runs, and the credentials exist in this process and its children's environments only.
  * Aborting `signal` while it starts stops what has started and rejects.
  */
-export async function startStack(signal?: AbortSignal): Promise<Stack> {
+export async function startStack({
+  signal,
+  hotExample = false,
+}: { signal?: AbortSignal; hotExample?: boolean } = {}): Promise<Stack> {
   const adminToken = secret(24, "hex");
   const operatorPassword = secret(18, "base64url");
   const sessionSecret = secret(32, "hex");
@@ -104,6 +107,7 @@ export async function startStack(signal?: AbortSignal): Promise<Stack> {
     watch(dashboard.name, dashboard.exited, () => dashboard.log());
 
     const example = await startExample({
+      hot: hotExample,
       serverUrl: server.url,
       sdkKey: keys.serverKey,
       clientKey: keys.clientKey,
