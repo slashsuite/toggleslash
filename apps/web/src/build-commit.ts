@@ -4,11 +4,10 @@ import { execFileSync } from "node:child_process";
  * The commit a build was made from, for the hidden `<meta name="build-commit">` in every page's head, so
  * anyone can read which commit is live: `curl -s https://flags.madangryscientist.com/ | grep build-commit`.
  *
- * `BUILD_COMMIT` wins when set: CI's web build passes github.sha, and it is an input of the moon `build`
- * task, so CI never reuses a cached dist/ carrying another commit's sha. Otherwise it is
- * `git rev-parse HEAD`, with `-dirty` when `git status --porcelain` lists anything. The deploy is
- * `bun run deploy` from a clean checkout, which runs vite directly and not through moon, so no cache hit
- * is in that path.
+ * `BUILD_COMMIT` wins when set: the moon `build` task sets it to 40 zeros, so its cached output does not
+ * depend on the commit. Otherwise it is `git rev-parse HEAD`, with `-dirty` when `git status --porcelain`
+ * lists anything. The deploy is `bun run deploy` from a clean checkout, which runs vite directly and not
+ * through moon, so it always names the real commit.
  */
 
 /** A full sha, with `-dirty` when the tree had uncommitted changes. */
