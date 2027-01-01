@@ -15,19 +15,18 @@ tasks:
     options:
       runFromWorkspaceRoot: true
   build:
-    command: "bun run vite build"
+    # A fixed placeholder commit, so commits that change no input share one cached build. Nothing deploys
+    # this output: `bun run deploy` runs vite directly and names the real commit. The value is set in the
+    # script because moon lets a caller's BUILD_COMMIT win over a task's `env`.
+    script: "BUILD_COMMIT=0000000000000000000000000000000000000000 bun run vite build"
     # A task's inputs replace the default project glob, so `**/*` is restated with the negations for what
-    # a build writes. `$BUILD_COMMIT` is the commit the meta names: CI sets it to github.sha (ci.yml), so a
-    # cache hit cannot serve another commit's Build Output. A local `moon run web:build` (or the root `bun run build`)
-    # does not set it, so it can still restore output built at an older commit; check the meta with
-    # `(cd apps/web && bun run build)`, which skips moon.
+    # a build writes.
     inputs:
       - "**/*"
       - "!/**/node_modules/**"
       - "!/**/dist/**"
       - "!/**/.wrangler/**"
       - "!/**/.tanstack/**"
-      - "$BUILD_COMMIT"
     # Both cf deploy --prebuilt and vite preview consume the complete Build Output.
     outputs:
       - ".cloudflare/output"

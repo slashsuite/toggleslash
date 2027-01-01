@@ -102,7 +102,9 @@ this configuration, so deploy first. After the secrets are in, check that the ho
 Access login, and that after the operator sign-in the flag list loads. Later deploys keep the secrets.
 
 To check a change without deploying anything, `bunx cf deploy --prebuilt --dry-run`
-validates the output of `bun run build` without credentials. CI runs both commands.
+validates the output of the root `bun run build` without credentials. CI checks the same output. That build
+goes through the moon cache and names a placeholder commit (40 zeros), so never deploy it. `bun run deploy`
+makes its own build.
 
 ## Checking what is live
 
