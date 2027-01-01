@@ -9,11 +9,12 @@ import { buildBrowserBundle } from "./bundle.ts";
 
 const DEFAULT_PORT = 4441;
 
+class ConfigurationError extends Error {}
+
 function required(name: string): string {
   const value = process.env[name];
   if (value === undefined || value === "") {
-    process.stderr.write(`example: ${name} is not set\n`);
-    process.exit(2);
+    throw new ConfigurationError(`${name} is not set`);
   }
   return value;
 }
@@ -24,17 +25,10 @@ function optionalMs(name: string): number | undefined {
   if (raw === undefined || raw === "") return undefined;
   const value = Number(raw);
   if (!Number.isInteger(value) || value < 1) {
-    process.stderr.write(`example: ${name} must be a whole number of milliseconds\n`);
-    process.exit(2);
+    throw new ConfigurationError(`${name} must be a whole number of milliseconds`);
   }
   return value;
 }
-
-const url = required("TOGGLESLASH_URL");
-const flushIntervalMs = optionalMs("TOGGLESLASH_FLUSH_INTERVAL_MS");
-const sdkKey = required("TOGGLESLASH_SDK_KEY");
-const clientKey = required("TOGGLESLASH_CLIENT_KEY");
-const signUser = signer();
 
 /**
  * The signer for secure mode, from the optional `TOGGLESLASH_SIGNING_KEY` (an environment's PKCS#8 PEM). The key
@@ -48,8 +42,7 @@ function signer(): ((user: SingleContext) => string) | undefined {
   try {
     sign({ key: "startup-check" });
   } catch (error) {
-    process.stderr.write(`example: TOGGLESLASH_SIGNING_KEY cannot sign: ${String(error)}\n`);
-    process.exit(2);
+    throw new ConfigurationError(`TOGGLESLASH_SIGNING_KEY cannot sign: ${String(error)}`);
   }
   return sign;
 }
@@ -74,6 +67,11 @@ const lifecycle: Lifecycle = (globalThis.toggleSlashExample ??= {
 const revision = ++lifecycle.revision;
 
 async function start(): Promise<void> {
+  const url = required("TOGGLESLASH_URL");
+  const flushIntervalMs = optionalMs("TOGGLESLASH_FLUSH_INTERVAL_MS");
+  const sdkKey = required("TOGGLESLASH_SDK_KEY");
+  const clientKey = required("TOGGLESLASH_CLIENT_KEY");
+  const sign = signer();
   const browserJs = await buildBrowserBundle();
   if (lifecycle.stopping || revision !== lifecycle.revision) return;
 
@@ -86,7 +84,7 @@ async function start(): Promise<void> {
   });
   let server: Bun.Server<undefined>;
   try {
-    const fetch = createApp({ client, serverUrl: url, clientKey, browserJs, sign: signUser });
+    const fetch = createApp({ client, serverUrl: url, clientKey, browserJs, sign });
     if (previous) {
       server = previous.server;
       server.reload({ fetch });
@@ -125,7 +123,8 @@ async function shutdown(server: Bun.Server<undefined>, client: Client) {
 }
 
 lifecycle.pending = lifecycle.pending.then(start).catch((error: unknown) => {
-  process.stderr.write(`example: ${Bun.inspect(error)}\n`);
-  if (!lifecycle.active && revision === lifecycle.revision) process.exit(1);
+  const configError = error instanceof ConfigurationError;
+  process.stderr.write(`example: ${configError ? error.message : Bun.inspect(error)}\n`);
+  if (!lifecycle.active && revision === lifecycle.revision) process.exit(configError ? 2 : 1);
 });
 await lifecycle.pending;

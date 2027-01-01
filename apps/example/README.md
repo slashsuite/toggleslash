@@ -68,7 +68,8 @@ Everything listens on loopback only.
 While `bun run stack` is running, Bun reloads the example when you edit `src/server.ts` or its
 imports. If the browser bundle fails to build during a reload, the previous version keeps serving.
 Changes to the separately bundled `src/browser.ts` may require restarting the stack and refreshing
-the page.
+the page. If the server module itself has a syntax error at startup, Bun waits for an edit.
+Fix it before the stack's 60-second startup timeout or restart the stack after correcting it.
 
 ## What to try
 
